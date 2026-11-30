@@ -1,0 +1,4 @@
+shorts/tools/vox/
+__pycache__/
+*.wav
+*.png
