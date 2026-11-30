@@ -14,22 +14,19 @@ def _post(path, body=None):
         return r.read()
 
 
-def synth(out, kana, hl, post=0.2):
+BOOST = 0.15  # 높은 박 = 평균+0.15, 낮은 박 = 평균-0.15 (차이 0.30 ≈ 5반음). 정훈이 고른 '높낮이 강조' 버전.
+
+
+def synth(out, kana, hl, post=0.2, boost=BOOST):
     q = json.loads(_post(f"/audio_query?speaker={SPK}&text=" + urllib.parse.quote("あ")))
     ap = json.loads(_post(f"/accent_phrases?speaker={SPK}&is_kana=true&text=" + urllib.parse.quote(kana)))
     q["accent_phrases"] = ap
     moras = [m for a in ap for m in a["moras"]]
-    prev = -1
-    for i, m in enumerate(moras):           # 화면 높낮이와 방향이 다르면 ±0.12로 보정
-        if m["pitch"] <= 0:
-            continue
-        if prev >= 0 and i < len(hl):
-            pp, cur = moras[prev]["pitch"], m["pitch"]
-            if hl[prev] == "1" and hl[i] == "0" and cur > pp - 0.1:
-                m["pitch"] = pp - 0.12
-            if hl[prev] == "0" and hl[i] == "1" and cur < pp + 0.1:
-                m["pitch"] = pp + 0.12
-        prev = i
+    voiced = [m["pitch"] for m in moras if m["pitch"] > 0]
+    base = sum(voiced) / max(1, len(voiced))
+    for i, m in enumerate(moras):           # 화면 그래프(hl)대로 높낮이를 크게 준다
+        if m["pitch"] > 0 and i < len(hl):
+            m["pitch"] = base + (boost if hl[i] == "1" else -boost)
     q.update(prePhonemeLength=0.1, postPhonemeLength=post, outputSamplingRate=44100)
     wav = _post(f"/synthesis?speaker={SPK}", json.dumps(q).encode())
     open(out, "wb").write(wav)
