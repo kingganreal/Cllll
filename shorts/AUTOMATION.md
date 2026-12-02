@@ -43,10 +43,13 @@ cd /home/claude/sv && python3 make_daily.py ep/cNN.json ep/cNN+1.json
 ```
 - 만든 뒤 `CNN_...mp4.png` 미리보기 타일을 직접 열어 글자 넘침·겹침·오타 확인. 문제 있으면 고쳐서 다시.
 
+## 영상 형식 (2026-12-02부터 gen_c6, 7마디 13초)
+첫 프레임부터 훅 문장 전체가 떠 있고 틀린 쪽 발음을 바로 들려준다 → 단어A 1마디 → 단어B 1마디 → 비교 1마디 → 반전 2마디 → 아웃트로 1마디. 인스타 첫 3초 이탈률 64%가 나와서 바꾼 것. make_daily.py가 gen_c6.py를 부른다.
+
 ## 4. 올리기 + 예약
 1. `cp` 영상 → 저장소 `shorts/CNN.mp4`, json → `shorts/tools/ep/`, pairs_used.tsv에 줄 추가, commit + push (shorts 브랜치).
 2. Metricool(blogId 8435717, Asia/Seoul) `getScheduledPosts` 로 앞으로 예약된 youtube 글을 보고, **오늘 이후의 첫 빈 슬롯**(매일 12:00, 20:00)을 순서대로 2개 채운다. draft인 글은 무시.
-3. `createScheduledPost`: media = `https://raw.githubusercontent.com/kingganreal/cllll/shorts/shorts/CNN.mp4`, providers youtube만,
+3. `createScheduledPost`: media = `https://raw.githubusercontent.com/kingganreal/cllll/shorts/shorts/CNN.mp4`, providers youtube + instagram(instagramData {type:"REEL", showReelOnFeed:true, isAiGenerated:false}),
    youtubeData {title, type:"short", privacy:"public", tags, category:"EDUCATION", madeForKids:false, isAiGeneratedContent:false}.
    text = 제목 + `\n다음에 뭐 알려줄까? 댓글로 신청 ↓\n※ 악센트는 표준어(도쿄) 기준\n음성: VOICEVOX:ナースロボ＿タイプＴ\n` + 해시태그(tags 앞에 #).
    **VOICEVOX 크레딧 필수.** 태그 예: 일본어, 일본어발음(또는 일본어악센트), 애니일본어, 일본어공부, shorts (+상황 맞으면 일본여행).
