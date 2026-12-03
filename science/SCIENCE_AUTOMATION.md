@@ -34,7 +34,6 @@
    video_url, title("…? #shorts", 100자 이하), description(한두 줄 설명 + "#과학 #잠깐과학 #shorts"),
    tags, made_for_kids false, privacy_status "private", publish_at = topics_used 마지막 날짜 다음날 "YYYY-MM-DDT19:00:00+09:00", category_id "27".
 4. topics_used.tsv 에 한 줄 추가(번호, 주제, video_id, 공개 시각) → commit + push.
-5. 예약이 이미 7일 넘게 쌓여 있으면 그날은 만들지 않고 끝낸다(재고 과다 방지).
 
 ## 금지
 - 정훈 목소리, 애니·남의 영상 클립, "R&E" 문구.
