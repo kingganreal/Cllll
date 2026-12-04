@@ -1,0 +1,50 @@
+{
+ "id": "q08",
+ "theme": "색깔 편",
+ "out": "/mnt/user-data/outputs/Q08_일본어로뭐라고해_색깔.mp4",
+ "words": [
+  {
+   "ko": "빨강",
+   "kana_show": "あか",
+   "kanji": "赤",
+   "pr": "아카"
+  },
+  {
+   "ko": "파랑",
+   "kana_show": "あお",
+   "kanji": "青",
+   "pr": "아오"
+  },
+  {
+   "ko": "노랑",
+   "kana_show": "きいろ",
+   "kanji": "黄色",
+   "pr": "키-로",
+   "say": "きいろ"
+  },
+  {
+   "ko": "초록",
+   "kana_show": "みどり",
+   "kanji": "緑",
+   "pr": "미도리"
+  },
+  {
+   "ko": "하양",
+   "kana_show": "しろ",
+   "kanji": "白",
+   "pr": "시로"
+  },
+  {
+   "ko": "검정",
+   "kana_show": "くろ",
+   "kanji": "黒",
+   "pr": "쿠로"
+  },
+  {
+   "ko": "분홍",
+   "kana_show": "ピンク",
+   "kanji": "ピンク",
+   "pr": "핑쿠"
+  }
+ ]
+}

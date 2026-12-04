@@ -1,0 +1,11 @@
+{"id": "q01", "theme": "시간 표현 편",
+ "out": "/mnt/user-data/outputs/Q01_일본어로뭐라고해_시간표현.mp4",
+ "words": [
+  {"ko": "어제", "kana_show": "きのう", "kanji": "昨日", "pr": "키노-", "kana": "キ'ノオ"},
+  {"ko": "그저께", "kana_show": "おととい", "kanji": "一昨日", "pr": "오토토이", "kana": "オトト'イ"},
+  {"ko": "내일모레", "kana_show": "あさって", "kanji": "明後日", "pr": "아삿테", "kana": "アサ'ッテ"},
+  {"ko": "오늘 밤", "kana_show": "こんや", "kanji": "今夜", "pr": "콘야", "kana": "コ'ンヤ"},
+  {"ko": "아까", "kana_show": "さっき", "kanji": "さっき", "pr": "삿키", "kana": "サ'ッキ"},
+  {"ko": "나중에", "kana_show": "あとで", "kanji": "後で", "pr": "아토데", "kana": "ア'トデ"},
+  {"ko": "주말", "kana_show": "しゅうまつ", "kanji": "週末", "pr": "슈-마츠", "kana": "シュウマツ'"}
+ ]}

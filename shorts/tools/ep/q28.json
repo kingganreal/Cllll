@@ -1,0 +1,49 @@
+{
+ "id": "q28",
+ "theme": "하루 편",
+ "out": "/mnt/user-data/outputs/Q28_일본어로뭐라고해_하루.mp4",
+ "words": [
+  {
+   "ko": "오늘",
+   "kana_show": "きょう",
+   "kanji": "今日",
+   "pr": "쿄-"
+  },
+  {
+   "ko": "내일",
+   "kana_show": "あした",
+   "kanji": "明日",
+   "pr": "아시타"
+  },
+  {
+   "ko": "아침",
+   "kana_show": "あさ",
+   "kanji": "朝",
+   "pr": "아사"
+  },
+  {
+   "ko": "낮",
+   "kana_show": "ひる",
+   "kanji": "昼",
+   "pr": "히루"
+  },
+  {
+   "ko": "밤",
+   "kana_show": "よる",
+   "kanji": "夜",
+   "pr": "요루"
+  },
+  {
+   "ko": "지금",
+   "kana_show": "いま",
+   "kanji": "今",
+   "pr": "이마"
+  },
+  {
+   "ko": "매일",
+   "kana_show": "まいにち",
+   "kanji": "毎日",
+   "pr": "마이니치"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "q04",
+ "theme": "음식 편",
+ "out": "/mnt/user-data/outputs/Q04_일본어로뭐라고해_음식.mp4",
+ "words": [
+  {
+   "ko": "물",
+   "kana_show": "みず",
+   "kanji": "水",
+   "pr": "미즈"
+  },
+  {
+   "ko": "밥",
+   "kana_show": "ごはん",
+   "kanji": "ご飯",
+   "pr": "고항"
+  },
+  {
+   "ko": "고기",
+   "kana_show": "にく",
+   "kanji": "肉",
+   "pr": "니쿠"
+  },
+  {
+   "ko": "생선",
+   "kana_show": "さかな",
+   "kanji": "魚",
+   "pr": "사카나"
+  },
+  {
+   "ko": "채소",
+   "kana_show": "やさい",
+   "kanji": "野菜",
+   "pr": "야사이"
+  },
+  {
+   "ko": "계란",
+   "kana_show": "たまご",
+   "kanji": "卵",
+   "pr": "타마고"
+  },
+  {
+   "ko": "과자",
+   "kana_show": "おかし",
+   "kanji": "お菓子",
+   "pr": "오카시"
+  }
+ ]
+}

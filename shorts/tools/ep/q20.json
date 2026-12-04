@@ -1,0 +1,49 @@
+{
+ "id": "q20",
+ "theme": "방향 편",
+ "out": "/mnt/user-data/outputs/Q20_일본어로뭐라고해_방향.mp4",
+ "words": [
+  {
+   "ko": "위",
+   "kana_show": "うえ",
+   "kanji": "上",
+   "pr": "우에"
+  },
+  {
+   "ko": "아래",
+   "kana_show": "した",
+   "kanji": "下",
+   "pr": "시타"
+  },
+  {
+   "ko": "오른쪽",
+   "kana_show": "みぎ",
+   "kanji": "右",
+   "pr": "미기"
+  },
+  {
+   "ko": "왼쪽",
+   "kana_show": "ひだり",
+   "kanji": "左",
+   "pr": "히다리"
+  },
+  {
+   "ko": "앞",
+   "kana_show": "まえ",
+   "kanji": "前",
+   "pr": "마에"
+  },
+  {
+   "ko": "뒤",
+   "kana_show": "うしろ",
+   "kanji": "後ろ",
+   "pr": "우시로"
+  },
+  {
+   "ko": "옆",
+   "kana_show": "よこ",
+   "kanji": "横",
+   "pr": "요코"
+  }
+ ]
+}

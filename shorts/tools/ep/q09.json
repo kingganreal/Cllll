@@ -1,0 +1,49 @@
+{
+ "id": "q09",
+ "theme": "동물 편",
+ "out": "/mnt/user-data/outputs/Q09_일본어로뭐라고해_동물.mp4",
+ "words": [
+  {
+   "ko": "개",
+   "kana_show": "いぬ",
+   "kanji": "犬",
+   "pr": "이누"
+  },
+  {
+   "ko": "고양이",
+   "kana_show": "ねこ",
+   "kanji": "猫",
+   "pr": "네코"
+  },
+  {
+   "ko": "새",
+   "kana_show": "とり",
+   "kanji": "鳥",
+   "pr": "토리"
+  },
+  {
+   "ko": "토끼",
+   "kana_show": "うさぎ",
+   "kanji": "兎",
+   "pr": "우사기"
+  },
+  {
+   "ko": "곰",
+   "kana_show": "くま",
+   "kanji": "熊",
+   "pr": "쿠마"
+  },
+  {
+   "ko": "여우",
+   "kana_show": "きつね",
+   "kanji": "狐",
+   "pr": "키츠네"
+  },
+  {
+   "ko": "원숭이",
+   "kana_show": "さる",
+   "kanji": "猿",
+   "pr": "사루"
+  }
+ ]
+}

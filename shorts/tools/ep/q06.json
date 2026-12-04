@@ -1,0 +1,49 @@
+{
+ "id": "q06",
+ "theme": "날씨 편",
+ "out": "/mnt/user-data/outputs/Q06_일본어로뭐라고해_날씨.mp4",
+ "words": [
+  {
+   "ko": "비",
+   "kana_show": "あめ",
+   "kanji": "雨",
+   "pr": "아메"
+  },
+  {
+   "ko": "눈",
+   "kana_show": "ゆき",
+   "kanji": "雪",
+   "pr": "유키"
+  },
+  {
+   "ko": "바람",
+   "kana_show": "かぜ",
+   "kanji": "風",
+   "pr": "카제"
+  },
+  {
+   "ko": "맑음",
+   "kana_show": "はれ",
+   "kanji": "晴れ",
+   "pr": "하레"
+  },
+  {
+   "ko": "흐림",
+   "kana_show": "くもり",
+   "kanji": "曇り",
+   "pr": "쿠모리"
+  },
+  {
+   "ko": "더워",
+   "kana_show": "あつい",
+   "kanji": "暑い",
+   "pr": "아츠이"
+  },
+  {
+   "ko": "추워",
+   "kana_show": "さむい",
+   "kanji": "寒い",
+   "pr": "사무이"
+  }
+ ]
+}

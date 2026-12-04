@@ -1,0 +1,49 @@
+{
+ "id": "q23",
+ "theme": "동사 편 ①",
+ "out": "/mnt/user-data/outputs/Q23_일본어로뭐라고해_동사.mp4",
+ "words": [
+  {
+   "ko": "먹다",
+   "kana_show": "たべる",
+   "kanji": "食べる",
+   "pr": "타베루"
+  },
+  {
+   "ko": "마시다",
+   "kana_show": "のむ",
+   "kanji": "飲む",
+   "pr": "노무"
+  },
+  {
+   "ko": "자다",
+   "kana_show": "ねる",
+   "kanji": "寝る",
+   "pr": "네루"
+  },
+  {
+   "ko": "보다",
+   "kana_show": "みる",
+   "kanji": "見る",
+   "pr": "미루"
+  },
+  {
+   "ko": "듣다",
+   "kana_show": "きく",
+   "kanji": "聞く",
+   "pr": "키쿠"
+  },
+  {
+   "ko": "가다",
+   "kana_show": "いく",
+   "kanji": "行く",
+   "pr": "이쿠"
+  },
+  {
+   "ko": "오다",
+   "kana_show": "くる",
+   "kanji": "来る",
+   "pr": "쿠루"
+  }
+ ]
+}

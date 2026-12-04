@@ -1,0 +1,49 @@
+{
+ "id": "q32",
+ "theme": "자연 편",
+ "out": "/mnt/user-data/outputs/Q32_일본어로뭐라고해_자연.mp4",
+ "words": [
+  {
+   "ko": "하늘",
+   "kana_show": "そら",
+   "kanji": "空",
+   "pr": "소라"
+  },
+  {
+   "ko": "별",
+   "kana_show": "ほし",
+   "kanji": "星",
+   "pr": "호시"
+  },
+  {
+   "ko": "달",
+   "kana_show": "つき",
+   "kanji": "月",
+   "pr": "츠키"
+  },
+  {
+   "ko": "해",
+   "kana_show": "たいよう",
+   "kanji": "太陽",
+   "pr": "타이요-"
+  },
+  {
+   "ko": "꽃",
+   "kana_show": "はな",
+   "kanji": "花",
+   "pr": "하나"
+  },
+  {
+   "ko": "나무",
+   "kana_show": "き",
+   "kanji": "木",
+   "pr": "키"
+  },
+  {
+   "ko": "강",
+   "kana_show": "かわ",
+   "kanji": "川",
+   "pr": "카와"
+  }
+ ]
+}

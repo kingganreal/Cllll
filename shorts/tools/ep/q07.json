@@ -1,0 +1,49 @@
+{
+ "id": "q07",
+ "theme": "몸 편",
+ "out": "/mnt/user-data/outputs/Q07_일본어로뭐라고해_몸.mp4",
+ "words": [
+  {
+   "ko": "머리",
+   "kana_show": "あたま",
+   "kanji": "頭",
+   "pr": "아타마"
+  },
+  {
+   "ko": "눈",
+   "kana_show": "め",
+   "kanji": "目",
+   "pr": "메"
+  },
+  {
+   "ko": "코",
+   "kana_show": "はな",
+   "kanji": "鼻",
+   "pr": "하나"
+  },
+  {
+   "ko": "입",
+   "kana_show": "くち",
+   "kanji": "口",
+   "pr": "쿠치"
+  },
+  {
+   "ko": "손",
+   "kana_show": "て",
+   "kanji": "手",
+   "pr": "테"
+  },
+  {
+   "ko": "다리",
+   "kana_show": "あし",
+   "kanji": "足",
+   "pr": "아시"
+  },
+  {
+   "ko": "배",
+   "kana_show": "おなか",
+   "kanji": "お腹",
+   "pr": "오나카"
+  }
+ ]
+}

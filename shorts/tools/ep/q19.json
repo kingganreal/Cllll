@@ -1,0 +1,50 @@
+{
+ "id": "q19",
+ "theme": "계절 편",
+ "out": "/mnt/user-data/outputs/Q19_일본어로뭐라고해_계절.mp4",
+ "words": [
+  {
+   "ko": "봄",
+   "kana_show": "はる",
+   "kanji": "春",
+   "pr": "하루"
+  },
+  {
+   "ko": "여름",
+   "kana_show": "なつ",
+   "kanji": "夏",
+   "pr": "나츠"
+  },
+  {
+   "ko": "가을",
+   "kana_show": "あき",
+   "kanji": "秋",
+   "pr": "아키"
+  },
+  {
+   "ko": "겨울",
+   "kana_show": "ふゆ",
+   "kanji": "冬",
+   "pr": "후유"
+  },
+  {
+   "ko": "벚꽃",
+   "kana_show": "さくら",
+   "kanji": "桜",
+   "pr": "사쿠라"
+  },
+  {
+   "ko": "단풍",
+   "kana_show": "もみじ",
+   "kanji": "紅葉",
+   "pr": "모미지",
+   "say": "もみじ"
+  },
+  {
+   "ko": "불꽃놀이",
+   "kana_show": "はなび",
+   "kanji": "花火",
+   "pr": "하나비"
+  }
+ ]
+}
