@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from beatlib import *
 from vvsynth import _post, SPK
 cfg = json.load(open(sys.argv[1])); EP = cfg["id"]; WORDS = cfg["words"]
-N = len(WORDS); PER = 3; NB = 1 + PER * N + 1; TOTAL = NB * BAR
+N = len(WORDS); PER = 3; NB = PER * N + 1; TOTAL = NB * BAR
 def tts(name, w):
     if w.get("kana"):
         q = json.loads(_post(f"/audio_query?speaker={SPK}&text=" + urllib.parse.quote("あ")))
@@ -23,7 +23,7 @@ def frame(t):
     bg = tuple(int(c + 255 * flash) for c in BG)
     im = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(im)
     ctext(d, 1600, "음성: VOICEVOX:ナースロボ＿タイプＴ", F(REG, 30), DIM, bg=bg)
-    if bar == 0:
+    if False:
         ctext(d, 560, "일본어로", F(BLACK, 130), WHITE, bg=bg)
         ctext(d, 720, "뭐라고 해?", F(BLACK, 130), WHITE, bg=bg)
         ctext(d, 940, cfg["theme"], F(BLACK, 80), ACC, bg=bg)
@@ -36,9 +36,9 @@ def frame(t):
         return im
     beat_bar(d, t, bg=bg)
     header(d)
-    k = (bar - 1) // PER; rev = (bar - 1) % PER == PER - 1; w = WORDS[k]; s = 1 + PER * k
+    k = bar // PER; rev = bar % PER == PER - 1; w = WORDS[k]; s = PER * k
     ctext(d, 420, f"{k + 1} / {N}", F(BOLD, 44), DIM, bg=bg)
-    ctext(d, 560, w["ko"], fit(w["ko"], 140), WHITE, pop_at(t, bt(s, 0)) if not rev else 1, bg=bg, lift=40)
+    ctext(d, 560, w["ko"], fit(w["ko"], 140), WHITE, pop_at(t, bt(s, 0)) if (not rev and k) else 1, bg=bg, lift=40)
     if not rev:
         for j, n in enumerate("321"):
             tb = bt(s, 2 + 2 * j)
@@ -55,7 +55,7 @@ def frame(t):
 mx = Mix(NB)
 mx.music(full_from=1, drops={})
 for k in range(N):
-    s = 1 + PER * k
+    s = PER * k
     mx.whoosh(bt(s, 0) - 0.3) if k else None
     mx.pop(bt(s, 0))
     for j in range(3): mx.blip(bt(s, 2 + 2 * j), high=(j == 2), amp=0.22)
@@ -64,7 +64,7 @@ for k in range(N):
 mx.pop(bt(NB - 1, 0))
 wav = f"/tmp/{EP}.wav"; mx.write(wav)
 if "--preview" in sys.argv:
-    preview(frame, [0.5, bt(1, 2.5), bt(1, 4.5), bt(1, 6.5), bt(3, 0.4), bt(3, 3)], f"/tmp/{EP}_p.png")
+    preview(frame, [0.5, bt(0, 2.5), bt(0, 4.5), bt(0, 6.5), bt(2, 0.4), bt(NB-1, 3)], f"/tmp/{EP}_p.png")
 else:
     render(frame, TOTAL, wav, cfg["out"])
     print("ok", cfg["out"], TOTAL)

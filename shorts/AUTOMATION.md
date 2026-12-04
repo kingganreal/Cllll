@@ -58,13 +58,13 @@ cd /home/claude/sv && python3 make_daily.py ep/cNN.json
 
 ## Q 퀴즈 "일본어로 뭐라고 해?" (저녁 20:00)
 - 도구: `gen_q.py ep/qNN.json` (NN = `shorts/quiz_used.tsv` 마지막 번호 + 1). 형식은 `ep/q04.json` 참고.
-  hook 1마디 → 단어마다 3마디(한국어 단어 → 3·2·1 카운트다운 2박씩 → 히라가나/한자/한글발음 공개, 음성 2번) → 아웃트로("몇 개 맞혔어? 댓글로 ?/7", "저장해두고 복습"). 단어 7개, 43초.
+  (인트로 없음, 첫 단어가 0초부터 보임) 단어마다 3마디(한국어 단어 → 3·2·1 카운트다운 2박씩 → 히라가나/한자/한글발음 공개, 음성 2번) → 아웃트로("몇 개 맞혔어? 댓글로 ?/7", "저장해두고 복습"). 단어 7개, 41초.
 - 테마는 quiz_used.tsv 에 없는 것으로(같은 테마 ②편은 단어가 안 겹치면 OK). 단어 7개는 초급~중급 일상어.
 - words: {"ko","kana_show"(히라가나, 외래어는 가타카나),"kanji"(한자 또는 kana와 같음),"pr"(한글 발음, 장음 '-')}.
   음성은 kanji로 합성. 먼저 `audio_query`의 모라 읽기가 kana_show와 같은지 확인하고(VOICEVOX는 エイ→エエ, ウ→オ 로 씀 — 그건 정상), 읽기가 틀리면 그 단어에 `"say": "<히라가나>"` 추가.
   악센트를 직접 지정하려면 `"kana": "アサ'ッテ"` (평판어는 끝에 ').
 - 미리보기: `python3 gen_q.py ep/qNN.json --preview` → /tmp/qNN_p.png 확인.
-- 올리기: 영상 → `shorts/quiz/QNN_일본어로뭐라고해_<테마>.mp4`, json → shorts/tools/ep/, quiz_used.tsv 줄 추가, push.
+- 올리기: 영상 → `shorts/quiz2/QNN_일본어로뭐라고해_<테마>.mp4`, json → shorts/tools/ep/, quiz_used.tsv 줄 추가, push.
   createScheduledPost: 제목 `일본어로 뭐라고 해? <테마> | 3초 퀴즈`, text = 제목 + `\n몇 개 맞혔어? 댓글로 ?/7\n저장해두고 복습하기\n음성: VOICEVOX:ナースロボ＿タイプＴ\n#일본어 #일본어단어 #일본어퀴즈 #일본어공부 #shorts`, tags [일본어, 일본어단어, 일본어퀴즈, 일본어공부, shorts], 나머지(providers·instagramData·youtubeData)는 C와 같음.
 
 ## 절대 규칙
