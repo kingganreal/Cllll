@@ -1,0 +1,11 @@
+{
+ "id": "q35",
+ "theme": "크리스마스 편",
+ "out": "/mnt/project-files/shorts-plans/christmas/Q35_일본어로뭐라고해_크리스마스.mp4",
+ "words": [
+  {"ko": "선물", "kana_show": "プレゼント", "kanji": "プレゼント", "pr": "프레젠토"},
+  {"ko": "케이크", "kana_show": "ケーキ", "kanji": "ケーキ", "pr": "케-키"},
+  {"ko": "눈사람", "kana_show": "ゆきだるま", "kanji": "雪だるま", "pr": "유키다루마"},
+  {"ko": "순록 (루돌프)", "kana_show": "トナカイ", "kanji": "トナカイ", "pr": "토나카이"}
+ ]
+}
