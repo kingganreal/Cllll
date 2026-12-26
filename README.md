@@ -26,7 +26,7 @@
 
 ## 윈도우 앱: 바탕화면에 띄우기
 
-[Releases](https://github.com/kingganreal/Cllll/releases/latest)에서 `FancamStage-Setup-….exe`를 받아 설치하세요
+웹앱 보관함 위쪽의 **윈도우 앱 받기**를 누르거나 [Releases](https://github.com/kingganreal/Cllll/releases/latest)에서 `FancamStage-Setup-….exe`를 받아 설치하세요
 ("Windows의 PC 보호" 창이 뜨면 추가 정보 → 실행). 설치하면 작업 표시줄 오른쪽 트레이에서 조용히 돌아가요.
 
 - 크롬에서 웹앱을 열고 클립의 **바탕화면에**를 누르면, 그 클립이 바탕화면에 배경 없이 떠요. 무대 화면에서도 돼요.

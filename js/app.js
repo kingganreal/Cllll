@@ -1343,6 +1343,26 @@ const capture = {
   },
 };
 
+// Links to the Windows app. They open the release page until GitHub has said which installer is the
+// newest; from then on they download it directly. Asked ahead of time, so a click never waits.
+let installer = null;
+function linkDesktopApp(a) {
+  if (installer) { a.href = installer.url; a.removeAttribute('target'); }
+  a.onclick = () => {
+    if (installer) toast(`윈도우 앱 ${installer.version} 받기 시작 (${Math.round(installer.size / 1e6)}MB). 다 받으면 실행하세요. "Windows의 PC 보호" 창이 뜨면 추가 정보 → 실행.`, 9000);
+  };
+}
+async function findInstaller() {
+  for (let tries = 0; !installer && tries < 3; tries++) {
+    try { installer = await pcHelper.latestInstaller(); } catch (err) { console.warn('Latest installer not found:', err); }
+  }
+  for (const a of document.querySelectorAll('#btn-app, #helper-app')) linkDesktopApp(a);
+}
+if (pcHelper.isWindowsDesktop) {
+  $('#btn-app').hidden = false;
+  findInstaller();
+}
+
 // Windows PC helper: downloads the original YouTube file (up to 4K) and hands it to the editor.
 const youtubeHelper = {
   url: null, checkTimer: null, busy: false,
@@ -1370,12 +1390,13 @@ const youtubeHelper = {
       box.innerHTML = head + `
         <p class="hint">직캠 스테이지 윈도우 앱이 유튜브 원본 파일을 받아 줘요. 클립을 바탕화면에 띄우는 것도 이 앱이 해요.</p>
         <ol>
-          <li><b>윈도우 앱 설치</b> <a href="${pcHelper.DESKTOP_APP_URL}" target="_blank" rel="noopener">여기</a>에서
-            <code>FancamStage-Setup-….exe</code>를 받아 실행하세요. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
+          <li><b>윈도우 앱 설치</b> <a id="helper-app" href="${pcHelper.DESKTOP_APP_URL}" target="_blank" rel="noopener">설치 파일 받기</a>를 눌러
+            <code>FancamStage-Setup-….exe</code>를 받고 실행하세요. "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.</li>
           <li><b>앱이 켜지면</b> 여기가 자동으로 바뀌어요. 처음 받을 때 필요한 프로그램(200MB 정도)을 받느라 몇 분 걸려요.</li>
         </ol>
         <p class="hint">켰는데도 그대로라면, 주소창 왼쪽 아이콘을 눌러 <b>로컬 네트워크 접근</b>을 허용해 주세요.
           앱을 설치하기 싫으면 <button id="helper-get" class="btn small" type="button">도우미 스크립트(.bat)</button>만 써도 돼요.</p>`;
+      linkDesktopApp($('#helper-app'));
       $('#helper-get').onclick = () => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(pcHelper.launcherFile());

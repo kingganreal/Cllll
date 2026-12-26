@@ -13,6 +13,16 @@ async function call(path, opts = {}) {
 
 export const DESKTOP_APP_URL = 'https://github.com/kingganreal/Cllll/releases/latest';
 
+// The newest installer's own address and version (the file name changes with every version).
+export async function latestInstaller() {
+  const res = await fetch('https://api.github.com/repos/kingganreal/Cllll/releases/latest', { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error(`GitHub ${res.status}`);
+  const release = await res.json();
+  const file = release.assets.find(a => /^FancamStage-Setup-.*\.exe$/.test(a.name));
+  if (!file) throw new Error('no installer in the latest release');
+  return { url: file.browser_download_url, version: release.tag_name.replace(/^desktop-v/, ''), size: file.size };
+}
+
 // The helper's status ({ ok, desktop, ... }) when it's running and reachable, else null.
 export async function status() {
   try {
