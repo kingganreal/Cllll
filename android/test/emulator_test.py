@@ -66,7 +66,7 @@ def window(name):
     d = sh('dumpsys', 'window', 'windows')
     for part in re.split(r'\n  Window #', d):
         if name not in part.split('\n')[0]: continue
-        f = re.search(r'\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', part)
+        f = re.search(r'\bm?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', part)
         x0, y0, x1, y1 = map(int, f.groups())
         return x0, y0, x1 - x0, y1 - y0, part
     return None
@@ -186,15 +186,18 @@ def run():
         p = im.getpixel((x + w * 3 // 10, min(sz[1] - 1, max(0, y + h // 2))))
         check('flip swaps sides', near(p, (0, 0, 254)), p)
 
-    # Touch pass-through, with another app behind.
-    sh('am', 'start', '-W', '-a', 'android.settings.SETTINGS'); time.sleep(2)
-    px, py = menu()
+    # Touch pass-through, over Chrome's icon on the home screen (Settings hides floating windows).
+    i = find('Chrome')
+    px, py = (i[0] + i[2]) // 2, (i[1] + i[3]) // 2
+    sh('input', 'swipe', str(x + w // 2), str(y + h // 2), str(px), str(py), '800'); time.sleep(1)
+    sh('input', 'tap', str(px), str(py)); time.sleep(1)
+    check('without it she takes the tap', window('fancam-panel') is not None)
     tap('터치 통과')
     w5 = window('fancam-one')
     check('pass-through is on', 'NOT_TOUCHABLE' in w5[4])
     top = lambda: re.search(r'mCurrentFocus=(.*)', sh('dumpsys', 'window')).group(1)
     before = top()
-    sh('input', 'tap', str(px), str(py)); time.sleep(3)
+    sh('input', 'tap', str(px), str(py)); time.sleep(4)
     shot('7-through')
     check('the tap reaches the app behind', top() != before, (before, top()))
     check('and not her menu', window('fancam-panel') is None)
