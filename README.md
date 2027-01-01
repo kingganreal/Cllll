@@ -24,6 +24,17 @@
 녹화본이나 화면 녹화 파일에 생긴 **검은 테두리는 자동으로 잘라 내요**. 필요 없으면 체크를 끄면 돼요.
 녹화는 실시간이라 영상 길이만큼 걸리고, 화질은 유튜브에서 재생한 화질을 따라가요.
 
+## 안드로이드 앱: 다른 앱 위에 띄우기
+
+갤럭시 등 안드로이드 9 이상에서는 [Releases](https://github.com/kingganreal/Cllll/releases)의 `FancamStage-….apk`를 설치하면
+카톡이나 인터넷 위에 배경 없이 띄울 수 있어요. 웹앱 보관함에서 **저장**한 클립 파일을 앱에 넣고 **띄우기**를 누르세요.
+
+- 끌어서 옮기고 두 손가락으로 크기를 바꿔요. 톡 누르면 소리, 좌우 반전, 속도, 크기, 진하기, 터치 통과, 내리기가 나와요.
+- **터치 통과**를 켜면 캐릭터를 눌러도 뒤에 있는 앱이 눌려요. 끄는 건 알림이나 앱 화면에서 해요.
+
+앱 코드는 `android/`에 있어요. 바뀌면 GitHub Actions가 APK를 만들어 가상 폰에서 시험(`android/test/`)하고, 통과하면 Releases에 올려요.
+새 버전을 내려면 `android/app/build.gradle`의 `versionCode`와 `versionName`을 올리세요.
+
 ## 윈도우 앱: 바탕화면에 띄우기
 
 웹앱 보관함 위쪽의 **윈도우 앱 받기**를 누르거나 [Releases](https://github.com/kingganreal/Cllll/releases/latest)에서 `FancamStage-Setup-….exe`를 받아 설치하세요
@@ -166,6 +177,7 @@ js/config.js        구글 클라이언트 ID 설정
 js/sync.js          예전 GitHub 동기화 (드라이브로 옮길 때만 사용)
 js/helper.js        윈도우 PC 도우미와 통신
 helper/             윈도우 PC 도우미 (PowerShell, 앱 없이 쓸 때)
+android/            안드로이드 앱 (다른 앱 위에 띄우기)
 desktop/            윈도우 앱 (Electron: 바탕화면 오버레이, 유튜브 받기)
 js/app.js           UI, 무대 조작
 sw.js               오프라인 캐시

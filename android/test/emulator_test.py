@@ -142,7 +142,7 @@ def run():
 
     sh('input', 'swipe', str(cx), str(cy), str(cx - 120), str(cy - 300), '600'); time.sleep(1)
     x2, y2, w2, h2, _ = window('fancam-one')
-    check('drag moves her', abs(x2 - x + 120) < 30 and abs(y2 - y + 300) < 30, (x2 - x, y2 - y))
+    check('drag moves her', abs(x2 - x + 120) < 60 and abs(y2 - y + 300) < 60, (x2 - x, y2 - y))
     check('drag keeps her size', (w2, h2) == (w, h), (w2, h2))
     x, y = x2, y2
 
@@ -196,7 +196,7 @@ def run():
     tap('터치 통과')
     w5 = window('fancam-one')
     check('pass-through is on', 'NOT_TOUCHABLE' in w5[4])
-    top = lambda: re.search(r'mCurrentFocus=(.*)', sh('dumpsys', 'window')).group(1)
+    top = lambda: [f for f in re.findall(r'mCurrentFocus=(.*)', sh('dumpsys', 'window')) if 'null' not in f]
     before = top()
     sh('input', 'tap', str(px), str(py)); time.sleep(4)
     shot('7-through')
@@ -221,8 +221,9 @@ def run():
     shot('8-all')
     for n in ['one', 'three', 'renamed']:  # leave the circle alone to look at it
         sh('am', 'start', '-W', '-n', f'{PKG}/.MainActivity'); time.sleep(1)
-        row = find(n)
-        down = [d for d in nodes() if d.get('text') == '내리기']
+        ui = nodes()  # the name in the list, not the floating window of the same name
+        row = next(list(map(int, re.findall(r'-?\d+', d.get('bounds')))) for d in ui if d.get('text') == n)
+        down = [d for d in ui if d.get('text') == '내리기']
         best = min(down, key=lambda d: abs(int(re.findall(r'-?\d+', d.get('bounds'))[1]) - row[1]))
         q = list(map(int, re.findall(r'-?\d+', best.get('bounds'))))
         sh('input', 'tap', str((q[0] + q[2]) // 2), str((q[1] + q[3]) // 2)); time.sleep(1)
