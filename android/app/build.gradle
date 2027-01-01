@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.github.kingganreal.fancamstage'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.kingganreal.fancamstage'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    // The same key has to sign every version, or a phone refuses to update. It is only in the
+    // repository's secrets; without it the release APK comes out unsigned.
+    def key = System.getenv('ANDROID_KEYSTORE_FILE')
+    if (key) {
+        signingConfigs {
+            release {
+                storeFile file(key)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'fancamstage'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (key) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

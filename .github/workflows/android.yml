@@ -1,0 +1,92 @@
+name: Build Android app
+
+on:
+  push:
+    branches: [main, android-app]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - name: Build APK
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/key.jks"
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/key.jks" gradle --no-daemon assembleRelease
+          rm "$RUNNER_TEMP/key.jks"
+      - name: Read version
+        id: v
+        run: |
+          v=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          cp android/app/build/outputs/apk/release/app-release.apk "FancamStage-$v.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: 'FancamStage-*.apk' }
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Tools
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -qy ffmpeg)
+          pip install pillow --break-system-packages
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python3 android/test/emulator_test.py FancamStage-*.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.api }}', path: shots }
+
+  # Only a build that worked on the emulators goes out.
+  publish:
+    needs: [build, test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ needs.build.outputs.version }}
+          name: 직캠 스테이지 안드로이드 앱 ${{ needs.build.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          # "Latest" has to stay the Windows app: the web app's download button looks there.
+          make_latest: false
+          files: FancamStage-*.apk
+          body: |
+            갤럭시 등 안드로이드 9 이상에서 **FancamStage-${{ needs.build.outputs.version }}.apk**를 받아서 여세요.
+
+            - 웹앱에서 "저장"한 클립 파일을 넣으면 다른 앱 위에 배경 없이 떠요.
+            - 끌어서 옮기기, 두 손가락으로 크기, 톡 누르면 소리·반전·속도·진하기·터치 통과.
