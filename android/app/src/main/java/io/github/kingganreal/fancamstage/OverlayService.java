@@ -138,6 +138,24 @@ public class OverlayService extends Service {
         if (floating.isEmpty()) stopSelf();
     }
 
+    String report(String id) {
+        Floating f = floating.get(id);
+        if (f == null) return "";
+        Point s = screen();
+        return Build.MANUFACTURER + " " + Build.MODEL + " 안드로이드 " + Build.VERSION.SDK_INT + " 앱 " + BuildConfig.VERSION_NAME
+            + "\n창 " + f.p.x + "," + f.p.y + " " + f.p.width + "x" + f.p.height + " 진하기 " + f.p.alpha + " 폰 " + s.x + "x" + s.y
+            + "\n" + f.view.report();
+    }
+
+    /** Draws everything the other way (see ClipView), from now on. */
+    void switchView() {
+        prefs.edit().putBoolean("surfaceView", !prefs.getBoolean("surfaceView", false)).apply();
+        java.util.List<String> ids = new ArrayList<>(floating.keySet());
+        for (String id : ids) { floating.remove(id).detach(); }
+        closePanel();
+        for (String id : ids) add(id);
+    }
+
     void touchOn() {
         for (Floating f : floating.values()) if (f.pass) f.setPass(false);
         changed();
@@ -205,7 +223,7 @@ public class OverlayService extends Service {
 
         Floating(Clip clip) {
             this.clip = clip;
-            view = new ClipView(OverlayService.this, clip, () -> {
+            view = new ClipView(OverlayService.this, clip, prefs.getBoolean("surfaceView", false), () -> {
                 Toast.makeText(OverlayService.this, clip.name + ": 이 폰에서 재생하지 못했어요.", Toast.LENGTH_LONG).show();
                 hide(clip.id);
             });

@@ -232,7 +232,16 @@ public class MainActivity extends Activity {
         name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        r.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(name);
+        if (shown) {
+            TextView help = Ui.text(this, "안 보여요?", 14, Ui.PINK);
+            help.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+            help.setOnClickListener(v -> help(k));
+            words.addView(help);
+        }
+        r.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         r.addView(Ui.button(this, shown ? "내리기" : "띄우기", !shown, v -> {
             if (shown) { if (OverlayService.running != null) OverlayService.running.hide(k.id); }
             else if (Settings.canDrawOverlays(this)) OverlayService.show(this, k.id);
@@ -252,6 +261,16 @@ public class MainActivity extends Activity {
         lp.leftMargin = Ui.dp(this, 6);
         r.addView(del, lp);
         return r;
+    }
+
+    private void help(Clip k) {
+        OverlayService s = OverlayService.running;
+        if (s == null) return;
+        String report = s.report(k.id);
+        new AlertDialog.Builder(this).setTitle("화면에 안 보이면")
+            .setMessage("\"다른 방식으로\"를 눌러 보세요. 그래도 안 보이면 이 화면을 찍어서 보내 주세요.\n\n" + report)
+            .setPositiveButton("다른 방식으로", (d, w) -> { if (OverlayService.running != null) OverlayService.running.switchView(); })
+            .setNegativeButton("닫기", null).show();
     }
 
     private LinearLayout card() {

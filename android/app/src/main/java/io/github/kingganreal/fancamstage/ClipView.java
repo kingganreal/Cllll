@@ -1,6 +1,7 @@
 package io.github.kingganreal.fancamstage;
 
 import android.content.Context;
+import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
@@ -16,13 +17,20 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.TextureView;
+import android.view.View;
+import android.widget.FrameLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-/** Plays a clip with its background see-through: js/player.js on MediaPlayer and OpenGL ES. */
-final class ClipView extends TextureView implements TextureView.SurfaceTextureListener {
+/**
+ * Plays a clip with its background see-through: js/player.js on MediaPlayer and OpenGL ES.
+ * It draws into a TextureView, or into a SurfaceView on phones where that one stays invisible.
+ */
+final class ClipView extends FrameLayout implements TextureView.SurfaceTextureListener, SurfaceHolder.Callback {
     interface OnFail { void failed(); }
 
     private static final String VERT =
@@ -72,13 +80,44 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
     private float speed = 1;
     private volatile boolean flip;
     private Gl gl;
+    private Surface feed; // where the player draws
+    private final View screen;
 
-    ClipView(Context c, Clip clip, OnFail onFail) {
+    // For report(): how far the picture got.
+    private volatile int surfaces, frames, draws, glError, mostAlpha = -1, centre;
+    private volatile String renderer = "-", info = "";
+
+    ClipView(Context c, Clip clip, boolean surfaceView, OnFail onFail) {
         super(c);
         this.clip = clip;
         this.onFail = onFail;
-        setOpaque(false);
-        setSurfaceTextureListener(this);
+        if (surfaceView) {
+            SurfaceView s = new SurfaceView(c);
+            s.setZOrderOnTop(true);
+            s.getHolder().setFormat(PixelFormat.TRANSLUCENT);
+            s.getHolder().addCallback(this);
+            screen = s;
+        } else {
+            TextureView t = new TextureView(c);
+            t.setOpaque(false);
+            t.setSurfaceTextureListener(this);
+            screen = t;
+        }
+        addView(screen, new LayoutParams(-1, -1));
+    }
+
+    /** What is going on inside, for when she's up but can't be seen. */
+    String report() {
+        String p = "없음";
+        if (player != null) try {
+            p = (prepared ? "준비됨" : "준비 중") + (prepared && player.isPlaying() ? " 재생" : " 멈춤")
+                + (prepared ? " " + player.getCurrentPosition() + "ms " + player.getVideoWidth() + "x" + player.getVideoHeight() : "");
+        } catch (IllegalStateException e) { p = "오류"; }
+        return (screen instanceof SurfaceView ? "S" : "T") + " 화면 " + screen.getWidth() + "x" + screen.getHeight()
+            + (isShown() ? "" : " 숨김") + (isHardwareAccelerated() ? "" : " 가속없음") + " 표면" + surfaces
+            + "\n그림 " + renderer + " 오류" + glError
+            + "\n영상 " + clip.layout + " " + clip.width + "x" + clip.height + " " + p + info
+            + "\n받은 장면 " + frames + " 그린 장면 " + draws + " 진하기 " + mostAlpha + " 가운데 " + Integer.toHexString(centre);
     }
 
     void setFlip(boolean f) { flip = f; if (gl != null) gl.redraw(); }
@@ -98,7 +137,8 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         try {
             if (paused) { if (player.isPlaying()) player.pause(); return; }
             player.start();
-            player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+            // Left alone at normal speed: some players stumble over it.
+            if (speed != 1 || player.getPlaybackParams().getSpeed() != 1) player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
         } catch (IllegalStateException | IllegalArgumentException e) {
             Log.w("FancamStage", "playback", e);
         }
@@ -106,6 +146,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
 
     private void startPlayer(Surface surface) {
         stopPlayer();
+        feed = surface;
         MediaPlayer p = player = new MediaPlayer();
         try {
             p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -114,6 +155,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
             p.setSurface(surface);
             p.setLooping(true);
             p.setOnPreparedListener(x -> { if (x == player) { prepared = true; setMuted(muted); applyPlayback(); } });
+            p.setOnInfoListener((x, what, extra) -> { if (info.length() < 60) info += " i" + what; return false; });
             p.setOnErrorListener((x, what, extra) -> {
                 Log.e("FancamStage", "MediaPlayer error " + what + " " + extra);
                 if (x == player) onFail.failed();
@@ -123,8 +165,6 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         } catch (java.io.IOException | IllegalStateException e) {
             Log.e("FancamStage", "open", e);
             main.post(onFail::failed);
-        } finally {
-            surface.release(); // the player keeps its own hold on it
         }
     }
 
@@ -132,6 +172,8 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         prepared = false;
         if (player != null) player.release();
         player = null;
+        if (feed != null) feed.release();
+        feed = null;
     }
 
     void release() {
@@ -140,7 +182,10 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         gl = null;
     }
 
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { release(); gl = new Gl(st); }
+    @Override public void surfaceCreated(SurfaceHolder h) { release(); surfaces++; gl = new Gl(h.getSurface()); }
+    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) { if (gl != null) gl.redraw(); }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { release(); }
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { release(); surfaces++; gl = new Gl(st); }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { if (gl != null) gl.redraw(); }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
@@ -153,7 +198,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
     private final class Gl {
         private final HandlerThread thread = new HandlerThread("clip-gl");
         private final Handler handler;
-        private final SurfaceTexture target;
+        private final Object target; // a SurfaceTexture or a Surface
         private EGLDisplay display;
         private EGLContext context;
         private EGLSurface surface;
@@ -163,7 +208,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         private final float[] matrix = new float[16];
         private final Runnable draw = this::draw;
 
-        Gl(SurfaceTexture target) {
+        Gl(Object target) {
             this.target = target;
             thread.start();
             handler = new Handler(thread.getLooper());
@@ -189,7 +234,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
                     if (context != null) EGL14.eglDestroyContext(display, context);
                     EGL14.eglReleaseThread();
                 }
-                target.release();
+                if (target instanceof SurfaceTexture) ((SurfaceTexture) target).release();
             });
             thread.quitSafely();
         }
@@ -207,7 +252,8 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
             context = EGL14.eglCreateContext(display, conf[0], EGL14.EGL_NO_CONTEXT,
                 new int[] { EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE }, 0);
             surface = EGL14.eglCreateWindowSurface(display, conf[0], target, new int[] { EGL14.EGL_NONE }, 0);
-            if (!EGL14.eglMakeCurrent(display, surface, surface, context)) throw new IllegalStateException("eglMakeCurrent");
+            if (!EGL14.eglMakeCurrent(display, surface, surface, context)) throw new IllegalStateException("eglMakeCurrent " + EGL14.eglGetError());
+            renderer = GLES20.glGetString(GLES20.GL_RENDERER);
 
             int prog = GLES20.glCreateProgram();
             GLES20.glAttachShader(prog, shader(GLES20.GL_VERTEX_SHADER, VERT));
@@ -253,6 +299,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
                 video.updateTexImage();
                 video.getTransformMatrix(matrix);
                 hasFrame = true;
+                frames++;
                 draw();
             }, handler);
             Surface out = new Surface(video);
@@ -280,7 +327,25 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
             GLES20.glUniform2f(uPx, 1f / Math.max(1, w[0]), 1f / Math.max(1, h[0]));
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-            EGL14.eglSwapBuffers(display, surface);
+            if (draws == 2 || draws % 120 == 60) look(w[0], h[0]);
+            if (!EGL14.eglSwapBuffers(display, surface)) glError = EGL14.eglGetError();
+            draws++;
+        }
+
+        /** Reads a few drawn pixels back: is there anything to see? */
+        private void look(int w, int h) {
+            ByteBuffer b = ByteBuffer.allocateDirect(4).order(ByteOrder.BIG_ENDIAN);
+            int most = 0;
+            for (int j = 1; j < 8; j++) for (int i = 1; i < 8; i++) {
+                b.clear();
+                GLES20.glReadPixels(w * i / 8, h * j / 8, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b);
+                int v = b.getInt(0);
+                most = Math.max(most, v & 255);
+                if (i == 4 && j == 4) centre = v;
+            }
+            mostAlpha = most;
+            int e = GLES20.glGetError();
+            if (e != 0) glError = e;
         }
     }
 }

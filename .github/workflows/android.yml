@@ -52,6 +52,9 @@ jobs:
         include:
           - { what: emulator, artifact: apk }
           - { what: drive, artifact: apk-debug }
+          - { what: real, artifact: apk, api: 35 }
+          - { what: real, artifact: apk, api: 36 }
+          - { what: real, artifact: apk, api: '37.0' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
