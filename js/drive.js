@@ -21,7 +21,12 @@ const ls = {
 // Setup and sign-in (Google Identity Services, token model)
 
 export const clientId = () => GOOGLE_CLIENT_ID || ls.get(LS.clientId) || '';
-export function setClientId(id) { ls.set(LS.clientId, id ? id.trim() : null); }
+export function setClientId(id) {
+  id = id ? id.trim() : null;
+  // Another client may belong to another Google project, which can't use this sign-in or folder.
+  if (id !== ls.get(LS.clientId)) { ls.set(LS.token, null); ls.set(LS.folder, null); }
+  ls.set(LS.clientId, id);
+}
 export const isEnabled = () => !!clientId() && ls.get(LS.on) === '1';
 export function disable() { ls.set(LS.on, null); ls.set(LS.token, null); ls.set(LS.folder, null); }
 
@@ -115,6 +120,9 @@ const q = s => encodeURIComponent(s);
 
 // ---------------------------------------------------------------------------
 // Folder and listing
+
+/** The Drive folder in use; another account or Google project means another folder. */
+export const knownFolder = () => ls.get(LS.folder);
 
 async function folderId() {
   const cached = ls.get(LS.folder);

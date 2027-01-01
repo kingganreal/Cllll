@@ -432,7 +432,15 @@ const cloud = {
 
   async pass() {
     this.status('구글 드라이브 확인 중…', 'busy');
+    const folderBefore = (await kv.get('driveFolder')) || drive.knownFolder();
     let remote = await drive.listRemote();
+
+    // A different folder (new account, new Google project, or the old one is gone): "in Drive" meant
+    // the old one. Without this, step 2 would take every clip for deleted elsewhere and delete it here.
+    if (folderBefore !== drive.knownFolder()) {
+      for (const c of await clips.all()) if (c.inDrive) { c.inDrive = false; await clips.put(c); }
+    }
+    await kv.set('driveFolder', drive.knownFolder());
 
     // 0. One-time move of clips that only exist in the old GitHub sync.
     const github = sync.getConfig();
