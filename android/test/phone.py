@@ -47,10 +47,11 @@ def nodes():
 def find(text, wait=12):
     end = time.time() + wait
     while time.time() < end:
-        for n in nodes():
-            if text in (n.get('text') or '', n.get('content-desc') or ''):
-                x0, y0, x1, y1 = map(int, re.findall(r'-?\d+', n.get('bounds')))
-                return x0, y0, x1, y1
+        said = lambda n: (n.get('text') or '', n.get('content-desc') or '')
+        ui = nodes()
+        for n in [n for n in ui if text in said(n)] + [n for n in ui if any(text in t for t in said(n))]:  # the exact words first
+            x0, y0, x1, y1 = map(int, re.findall(r'-?\d+', n.get('bounds')))
+            return x0, y0, x1, y1
         time.sleep(0.5)
     shot('missing')
     raise RuntimeError(f'not on screen: {text}')
