@@ -260,10 +260,12 @@ public class MainActivity extends Activity {
         OverlayService s = OverlayService.running;
         if (s == null) return;
         String report = s.report();
+        s.outline(true);
         new AlertDialog.Builder(this).setTitle("화면에 안 보이면")
-            .setMessage("\"다른 방식으로\"를 눌러 보세요. 그래도 안 보이면 이 화면을 찍어서 보내 주세요.\n\n" + report)
+            .setMessage("지금 분홍 테두리가 보이나요? \"다른 방식으로\"를 누르면 다르게 그려요. 그래도 안 보이면 이 화면을 찍어서 보내 주세요.\n\n" + report)
             .setPositiveButton("다른 방식으로", (d, w) -> { if (OverlayService.running != null) OverlayService.running.switchView(); })
-            .setNegativeButton("닫기", null).show();
+            .setNegativeButton("닫기", null)
+            .setOnDismissListener(d -> { if (OverlayService.running != null) OverlayService.running.outline(false); }).show();
     }
 
     private LinearLayout card() {

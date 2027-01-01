@@ -48,7 +48,9 @@ def run():
             start(); time.sleep(1)
             tap('띄웠는데 안 보여요?')
             print(next((t.get('text') for t in nodes() if '받은 장면' in (t.get('text') or '')), 'no report'))
-            shot(f'{n}-{way}-report')
+            im = shot(f'{n}-{way}-report')
+            x, y, w, h, _ = window('fancam-' + n)
+            check(f'{n} {way}: pink frame', any(near(im.getpixel((x + w - k, y + 20)), (255, 158, 181), 30) for k in range(1, 12)), im.getpixel((x + w - 4, y + 20)))
             tap('다른 방식으로'); time.sleep(3)
         tap('내리기')
 

@@ -111,8 +111,8 @@ def run():
     check('service ends with the last one', 'OverlayService' not in sh('dumpsys', 'activity', 'services', PKG))
 
     # All four at once, for the other layouts.
-    sh('input', 'swipe', '1000', '1500', '1000', '700', '400'); time.sleep(1)  # the last row can be cut off
     for n in ['one', 'renamed', 'two', 'three']:  # top to bottom; each goes to the left edge, off the buttons
+        sh('input', 'swipe', '1000', '1500', '1000', '700', '400'); time.sleep(1)  # the last row can be cut off
         tap('띄우기'); time.sleep(1)
         x, y, w, h, _ = window('fancam-' + n)
         sh('input', 'swipe', str(x + w // 2), str(y + h // 2), '20', str(y + h // 2), '500'); time.sleep(1)

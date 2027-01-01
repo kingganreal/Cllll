@@ -148,6 +148,15 @@ public class OverlayService extends Service {
         return out;
     }
 
+    /** A pink frame around every window: shows whether the window itself can be seen. */
+    void outline(boolean on) {
+        for (Floating f : floating.values()) {
+            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+            d.setStroke(Ui.dp(this, 4), Ui.PINK);
+            f.view.setForeground(on ? d : null);
+        }
+    }
+
     /** Draws everything the other way (see ClipView), from now on. */
     void switchView() {
         prefs.edit().putBoolean("surfaceView", !prefs.getBoolean("surfaceView", false)).apply();
