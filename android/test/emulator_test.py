@@ -109,6 +109,7 @@ def run():
     clip_file('renamed.mp4', 'circle')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:d=2', '-pix_fmt', 'yuv420p', f'{OUT}/plain.mp4'], check=True)
     sh('settings', 'put', 'system', 'screen_off_timeout', '1800000')
+    sh('settings', 'put', 'global', 'hide_error_dialogs', '1')  # the emulator's own launcher can hang while it boots
     adb('install', '-r', APK)
     sh('pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS', check=False)
 
@@ -211,7 +212,10 @@ def run():
     check('service ends with the last one', f'{PKG}/.OverlayService' not in sh('dumpsys', 'activity', 'services', PKG))
 
     # All four at once, for the other layouts.
-    for _ in range(4): tap('띄우기')
+    for n in ['one', 'renamed', 'two', 'three']:  # top to bottom; each goes to the left edge, off the buttons
+        tap('띄우기'); time.sleep(1)
+        x, y, w, h, _ = window('fancam-' + n)
+        sh('input', 'swipe', str(x + w // 2), str(y + h // 2), '20', str(y + h // 2), '500'); time.sleep(1)
     sh('input', 'keyevent', 'HOME'); time.sleep(2)
     for n in ['one', 'two', 'three', 'renamed']: check(f'{n} floats', window('fancam-' + n) is not None)
     shot('8-all')
@@ -221,16 +225,15 @@ def run():
         down = [d for d in nodes() if d.get('text') == '내리기']
         best = min(down, key=lambda d: abs(int(re.findall(r'-?\d+', d.get('bounds'))[1]) - row[1]))
         q = list(map(int, re.findall(r'-?\d+', best.get('bounds'))))
-        # the overlays can cover the button: move the finger to its left edge
-        sh('input', 'tap', str(q[0] + 6), str((q[1] + q[3]) // 2)); time.sleep(1)
+        sh('input', 'tap', str((q[0] + q[2]) // 2), str((q[1] + q[3]) // 2)); time.sleep(1)
     sh('input', 'keyevent', 'HOME'); time.sleep(2)
     c = window('fancam-two')
     if c:
         im = shot('9-circle')
         x, y, w, h, _ = c
-        cor = [(max(0, x + 4), y + 4), (min(sz[0] - 1, x + w - 4), y + h - 4)]
+        cor = [(x + w - 4, y + 4), (x + w - 4, y + h - 4)]  # the left ones are off the screen
         check('circle: square window', w == h, (w, h))
-        check('circle: picture', near(im.getpixel((max(0, x + w * 3 // 10), y + h // 2)), (254, 0, 0)))
+        check('circle: picture', near(im.getpixel((x + w * 7 // 10, y + h // 2)), (0, 0, 254)))
         check('circle: round', all(near(im.getpixel(p), home.getpixel(p), 12) for p in cor), [(im.getpixel(p), home.getpixel(p)) for p in cor])
     sh('input', 'keyevent', 'SLEEP'); time.sleep(2); sh('input', 'keyevent', 'WAKEUP'); sh('wm', 'dismiss-keyguard'); time.sleep(2)
     check('still there after the screen was off', window('fancam-two') is not None)
