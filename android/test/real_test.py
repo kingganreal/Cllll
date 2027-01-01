@@ -38,13 +38,15 @@ def run():
     for f, n in [('four.stage-circle.mp4', 'four'), ('full.stage-tb.mp4', 'full')]:
         give(f)
         tap('띄우기'); time.sleep(4)
+        x, y, w, h, _ = window('fancam-' + n)  # aside, off the buttons
+        sh('input', 'swipe', str(x + w // 2), str(y + h // 2), '60', str(y + h // 2), '500'); time.sleep(1)
         for way in ['texture', 'surface']:
             sh('input', 'keyevent', 'HOME'); time.sleep(2)
             x, y, w, h, _ = window('fancam-' + n)
             a = shot(f'{n}-{way}-1')
             check(f'{n} {way}: seen', red(a, x, y, w, h) > 0.9, red(a, x, y, w, h))
             start(); time.sleep(1)
-            tap('안 보여요?')
+            tap('띄웠는데 안 보여요?')
             print(next((t.get('text') for t in nodes() if '받은 장면' in (t.get('text') or '')), 'no report'))
             shot(f'{n}-{way}-report')
             tap('다른 방식으로'); time.sleep(3)

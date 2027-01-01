@@ -44,19 +44,19 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         + "uniform samplerExternalOES tex;\n"
         + "uniform mat4 m;\n"       // from the decoder: crops its padding
         + "uniform vec4 crop;\n"   // x, y, w, h inside the picture (0..1)
-        + "uniform float layout;\n" // 0 = side-by-side, 1 = top/bottom, 2 = circle
+        + "uniform float shape;\n" // 0 = side-by-side, 1 = top/bottom, 2 = circle
         + "uniform float cfrac;\n"  // circle: the picture's share of the frame height
         + "uniform float flip;\n"
         + "uniform vec2 texel;\n"   // half a texel, keeps samples away from the seam
         + "uniform vec2 px;\n"      // one drawn pixel
         + "vec3 at(vec2 p) { return texture2D(tex, (m * vec4(p.x, 1.0 - p.y, 0.0, 1.0)).xy).rgb; }\n"
         + "vec4 pick(vec2 uv) {\n"
-        + "  if (layout > 1.5) {\n"
+        + "  if (shape > 1.5) {\n"
         + "    float al = 1.0 - smoothstep(0.5 - 2.0 * px.x, 0.5 - 0.5 * px.x, length(uv - 0.5));\n"
         + "    return vec4(at(vec2(uv.x, min(uv.y * cfrac, cfrac - texel.y))) * al, al);\n"
         + "  }\n"
         + "  vec2 cu, au;\n"
-        + "  if (layout < 0.5) { uv.x = clamp(uv.x * 0.5, texel.x, 0.5 - texel.x); cu = uv; au = vec2(uv.x + 0.5, uv.y); }\n"
+        + "  if (shape < 0.5) { uv.x = clamp(uv.x * 0.5, texel.x, 0.5 - texel.x); cu = uv; au = vec2(uv.x + 0.5, uv.y); }\n"
         + "  else { uv.y = clamp(uv.y * 0.5, texel.y, 0.5 - texel.y); cu = uv; au = vec2(uv.x, uv.y + 0.5); }\n"
         + "  float a = smoothstep(0.04, 0.96, at(au).r);\n"
         + "  return vec4(at(cu) * a, a);\n"
@@ -68,7 +68,7 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         // Four samples a pixel: a 4K clip drawn small would shimmer with one.
         + "  vec2 q = px * crop.zw * 0.25;\n"
         + "  vec4 c = (pick(uv + q) + pick(uv - q) + pick(uv + vec2(q.x, -q.y)) + pick(uv + vec2(-q.x, q.y))) * 0.25;\n"
-        + "  if (layout > 1.5) c *= step(0.5, at(vec2(0.5, (1.0 + cfrac) * 0.5)).r);\n"
+        + "  if (shape > 1.5) c *= step(0.5, at(vec2(0.5, (1.0 + cfrac) * 0.5)).r);\n"
         + "  gl_FragColor = c;\n"
         + "}";
 
@@ -182,11 +182,11 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         gl = null;
     }
 
-    @Override public void surfaceCreated(SurfaceHolder h) { release(); surfaces++; gl = new Gl(h.getSurface()); }
-    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) { if (gl != null) gl.redraw(); }
+    @Override public void surfaceCreated(SurfaceHolder h) { release(); surfaces++; gl = new Gl(h.getSurface(), getWidth(), getHeight()); }
+    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) { if (gl != null) gl.size(w, hh); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { release(); }
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { release(); surfaces++; gl = new Gl(st); }
-    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { if (gl != null) gl.redraw(); }
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { release(); surfaces++; gl = new Gl(st, w, h); }
+    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { if (gl != null) gl.size(w, h); }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
         if (gl == null) return true;
@@ -204,12 +204,15 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         private EGLSurface surface;
         private SurfaceTexture video;
         private boolean hasFrame, dead;
+        private volatile int width, height; // told by the view: what EGL says can be out of date
         private int uM, uFlip, uPx;
         private final float[] matrix = new float[16];
         private final Runnable draw = this::draw;
 
-        Gl(Object target) {
+        Gl(Object target, int w, int h) {
             this.target = target;
+            width = w;
+            height = h;
             thread.start();
             handler = new Handler(thread.getLooper());
             handler.post(() -> {
@@ -222,6 +225,7 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             });
         }
 
+        void size(int w, int h) { width = w; height = h; redraw(); }
         void redraw() { handler.removeCallbacks(draw); handler.post(draw); }
 
         void quit() {
@@ -275,7 +279,7 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             GLES20.glVertexAttribPointer(loc, 2, GLES20.GL_FLOAT, false, 0, 0);
 
             float W = clip.frameWidth(), H = clip.frameHeight();
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "layout"),
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "shape"),
                 clip.layout.equals("circle") ? 2 : clip.layout.equals("tb") ? 1 : 0);
             GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "cfrac"), clip.height / H);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "texel"), 0.5f / W, 0.5f / H);
@@ -318,16 +322,14 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
 
         private void draw() {
             if (dead || !hasFrame) return;
-            int[] w = new int[1], h = new int[1];
-            EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, w, 0);
-            EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, h, 0);
-            GLES20.glViewport(0, 0, w[0], h[0]);
+            int w = Math.max(1, width), h = Math.max(1, height);
+            GLES20.glViewport(0, 0, w, h);
             GLES20.glUniformMatrix4fv(uM, 1, false, matrix, 0);
             GLES20.glUniform1f(uFlip, flip ? 1 : 0);
-            GLES20.glUniform2f(uPx, 1f / Math.max(1, w[0]), 1f / Math.max(1, h[0]));
+            GLES20.glUniform2f(uPx, 1f / w, 1f / h);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-            if (draws == 2 || draws % 120 == 60) look(w[0], h[0]);
+            if (draws == 2 || draws % 120 == 60) look(w, h);
             if (!EGL14.eglSwapBuffers(display, surface)) glError = EGL14.eglGetError();
             draws++;
         }

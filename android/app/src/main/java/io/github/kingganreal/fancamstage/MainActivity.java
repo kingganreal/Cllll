@@ -103,6 +103,8 @@ public class MainActivity extends Activity {
         if (s != null && s.anyPassThrough()) add(Ui.button(this, "터치 통과 끄기", true, v -> s.touchOn()), 16);
         add(Ui.button(this, adding > 0 ? "넣는 중…" : "클립 파일 넣기", s == null || !s.anyPassThrough(), v -> pick()), 12);
 
+        // Up here because an invisible clip still covers what's under it, further down.
+        if (s != null && s.anyShown()) add(Ui.button(this, "띄웠는데 안 보여요?", false, v -> help()), 12);
         add(driveCard(), 12);
 
         List<Clip> clips = Clip.all(this);
@@ -232,16 +234,7 @@ public class MainActivity extends Activity {
         name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(name);
-        if (shown) {
-            TextView help = Ui.text(this, "안 보여요?", 14, Ui.PINK);
-            help.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-            help.setOnClickListener(v -> help(k));
-            words.addView(help);
-        }
-        r.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         r.addView(Ui.button(this, shown ? "내리기" : "띄우기", !shown, v -> {
             if (shown) { if (OverlayService.running != null) OverlayService.running.hide(k.id); }
             else if (Settings.canDrawOverlays(this)) OverlayService.show(this, k.id);
@@ -263,10 +256,10 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void help(Clip k) {
+    private void help() {
         OverlayService s = OverlayService.running;
         if (s == null) return;
-        String report = s.report(k.id);
+        String report = s.report();
         new AlertDialog.Builder(this).setTitle("화면에 안 보이면")
             .setMessage("\"다른 방식으로\"를 눌러 보세요. 그래도 안 보이면 이 화면을 찍어서 보내 주세요.\n\n" + report)
             .setPositiveButton("다른 방식으로", (d, w) -> { if (OverlayService.running != null) OverlayService.running.switchView(); })

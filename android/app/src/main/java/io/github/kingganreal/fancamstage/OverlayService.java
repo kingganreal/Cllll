@@ -52,6 +52,8 @@ public class OverlayService extends Service {
 
     boolean isShown(String id) { return floating.containsKey(id); }
 
+    boolean anyShown() { return !floating.isEmpty(); }
+
     boolean anyPassThrough() {
         for (Floating f : floating.values()) if (f.pass) return true;
         return false;
@@ -138,13 +140,12 @@ public class OverlayService extends Service {
         if (floating.isEmpty()) stopSelf();
     }
 
-    String report(String id) {
-        Floating f = floating.get(id);
-        if (f == null) return "";
+    String report() {
         Point s = screen();
-        return Build.MANUFACTURER + " " + Build.MODEL + " 안드로이드 " + Build.VERSION.SDK_INT + " 앱 " + BuildConfig.VERSION_NAME
-            + "\n창 " + f.p.x + "," + f.p.y + " " + f.p.width + "x" + f.p.height + " 진하기 " + f.p.alpha + " 폰 " + s.x + "x" + s.y
+        String out = Build.MANUFACTURER + " " + Build.MODEL + " 안드로이드 " + Build.VERSION.SDK_INT + " 앱 " + BuildConfig.VERSION_NAME + " 폰 " + s.x + "x" + s.y;
+        for (Floating f : floating.values()) out += "\n\n창 " + f.p.x + "," + f.p.y + " " + f.p.width + "x" + f.p.height + " 진하기 " + f.p.alpha
             + "\n" + f.view.report();
+        return out;
     }
 
     /** Draws everything the other way (see ClipView), from now on. */
@@ -335,7 +336,8 @@ public class OverlayService extends Service {
                     } else place();
                     break;
                 case MotionEvent.ACTION_UP:
-                    if (!moved) openPanel(this);
+                    if (moved) { p.x += Math.round(x - lastX); p.y += Math.round(y - lastY); place(); }
+                    else openPanel(this);
                     save();
                     break;
                 case MotionEvent.ACTION_CANCEL:
