@@ -1,7 +1,8 @@
-// Runs the GPU models off the page: SAM 2, the matting model and face recognition (see js/gpu.js).
+// Runs the GPU models off the page: SAM 2 or EdgeTAM, the matting model and face recognition (see js/gpu.js).
 // Messages: { id, method, args } -> { id, ok, value } or { id, ok: false, error }.
 import * as matting from './matting.js';
 import * as sam2 from './sam2.js';
+import * as edgetam from './edgetam.js';
 import * as face from './face.js';
 import * as yolo from './yolo.js';
 
@@ -11,7 +12,7 @@ sam2.setTrustStore({
   set: v => { trust = v; postMessage({ type: 'trust', value: v }); },
 });
 
-let matter = null, samModels = null, tracker = null, faceModels = null, yoloModel = null;
+let matter = null, sam = sam2, samModels = null, tracker = null, faceModels = null, yoloModel = null;
 
 // SAM output for the page: the mask logits (transferred) and the score.
 const samOut = out => ({ value: { low: out.low, score: out.score, iou: out.iou }, transfer: [out.low.buffer] });
@@ -25,10 +26,15 @@ const methods = {
     return true;
   },
   // Warm up while the user is still choosing, so 추출 starts sooner.
-  async preload() {
+  // `way`: 'cutout', or the circle's tracker ('yolo', 'edge', 'sam'), which needs no matting.
+  async preload(way) {
     // One after another: they all start the GPU, and doing that at once has hung.
-    await matting.preload();
-    await sam2.load().catch(() => {});
+    if (way === 'yolo') await yolo.load().catch(() => {});
+    else if (way === 'edge') await edgetam.load().catch(() => {});
+    else {
+      if (way !== 'sam') await matting.preload();
+      await sam2.load().catch(() => {});
+    }
     await face.load().catch(() => {});
     return true;
   },
@@ -40,13 +46,15 @@ const methods = {
   },
   mattingReset() { matter?.reset(); return true; },
 
-  async samLoad() {
-    samModels = await sam2.load(f => postMessage({ type: 'progress', value: f }));
+  // kind: 'edge' for EdgeTAM (the small, fast one), else SAM 2. They're used the same way.
+  async samLoad(kind) {
+    sam = kind === 'edge' ? edgetam : sam2;
+    samModels = await sam.load(f => postMessage({ type: 'progress', value: f }));
     return true;
   },
-  samTrusted(input, points, labels, box) { return sam2.gpuTrusted(samModels, input, points, labels, box); },
+  samTrusted(input, points, labels, box) { return sam.gpuTrusted(samModels, input, points, labels, box); },
   async samStart(input, points, labels, box) {
-    tracker = new sam2.Tracker(samModels);
+    tracker = new sam.Tracker(samModels);
     return samOut(await tracker.start(input, points, labels, box));
   },
   async samNext(input) { return samOut(await tracker.next(input)); },

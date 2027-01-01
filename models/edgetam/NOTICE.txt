@@ -1,0 +1,3 @@
+EdgeTAM - Meta AI, Apache License 2.0: https://github.com/facebookresearch/EdgeTAM
+ONNX export: jax-image-tools/edgetam-video-onnx (Apache-2.0): https://huggingface.co/jax-image-tools/edgetam-video-onnx
+constants.json: the temporal position and "no memory" embeddings of the same checkpoint (yonigozlan/EdgeTAM-hf), which that export leaves out.

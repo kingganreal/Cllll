@@ -172,6 +172,8 @@ index.html          화면 (보관함 / 만들기 / 무대)
 js/processor.js     추출: 사람 찾기 → 대상 추적(겹침·옷 색·움직임·화면 중앙) → 누끼 → 인코딩
 js/source.js        영상을 처음부터 순서대로 디코딩 (web-demuxer + WebCodecs, 안 되면 탐색 방식)
 js/matting.js       GPU 고급 누끼 (RVM, onnxruntime-web WebGPU)
+js/edgetam.js       EdgeTAM 영상 추적 (원 모드의 '정확', SAM 2를 가볍게 줄인 모델)
+js/follow.js        YOLO가 찾은 사람들 중 누가 누구인지 (원 모드의 '빠름')
 js/sam2.js          SAM 2 영상 추적 (ailia-models의 스트리밍 비디오 예측기를 옮긴 것)
 js/face.js          얼굴 인식 (InsightFace SCRFD + MobileFaceNet): 설윤 얼굴 사진과 비교, 영상 속에서 계속 학습
 js/gpu.js           GPU 모델 작업 스레드(js/gpu-worker.js) 호출과 감시 타이머
@@ -190,6 +192,7 @@ sw.js               오프라인 캐시
 vendor/, models/    MediaPipe tasks-vision 1.0.1, mp4-muxer 5.2.2, web-demuxer 4.0.0, onnxruntime-web 1.30.0,
                     pose_landmarker_full, RVM mobilenetv3 (GPL-3.0, models/RVM-LICENSE.txt;
                     WebGPU에서 정확히 돌도록 일부 합성곱 입력을 0 채널로 채우고 AveragePool ceil_mode를 끈 수정본),
+                    EdgeTAM (Apache-2.0, jax-image-tools의 ONNX 내보내기, models/edgetam/NOTICE.txt)
                     SAM 2.1 hiera-tiny (Apache-2.0, ailia-models의 ONNX 내보내기를 onnxsim으로 단순화하고 가중치를 fp16으로 저장)
 ```
 

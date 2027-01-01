@@ -790,7 +790,7 @@ const create = {
     import('./processor.js').then(p => p.getLandmarker()).catch(err => console.warn(err));
     // and the GPU models (SAM 2, matting, face) in their worker.
     import('./gpu.js').then(async g => {
-      if (await g.webgpuAvailable()) g.gpuWorker().call('preload').catch(() => {});
+      if (await g.webgpuAvailable()) g.gpuWorker().call('preload', [$('#shape').value === 'circle' ? $('#tracker').value : 'cutout']).catch(() => {});
     });
   },
 
@@ -975,8 +975,8 @@ const create = {
       stop: opts.stop, signal: opts.signal,
       onProgress: info => opts.onProgress(info.stage ? info : {
         ...info, found: true, face: !!opts.faceRef, colab: true, threeD: opts.shape === '3d', circle: opts.shape === 'circle',
-        yolo: opts.shape === '3d' || (opts.shape === 'circle' && opts.tracker !== 'sam'),
-        sam: opts.shape === 'cutout' || (opts.shape === 'circle' && opts.tracker === 'sam'), matting: opts.shape === 'cutout',
+        yolo: opts.shape === '3d' || (opts.shape === 'circle' && opts.tracker === 'yolo'),
+        sam: opts.shape === 'cutout' || (opts.shape === 'circle' && opts.tracker !== 'yolo'), matting: opts.shape === 'cutout',
       }),
     });
     if (meta.kind === '3d') {
@@ -1083,7 +1083,7 @@ const create = {
       const pct = info.done / info.total * 100;
       $('#progress-bar').style.width = pct.toFixed(1) + '%';
       // what is actually doing the work (the circle has no cut-out; 3D is SAM 3D Body on Colab)
-      const track = info.yolo ? 'YOLO 빠른 추적' : info.sam ? 'SAM 2 추적' : '포즈 추적';
+      const track = info.yolo ? 'YOLO 빠른 추적' : info.edge ? 'EdgeTAM 추적' : info.sam ? 'SAM 2 추적' : '포즈 추적';
       const mode = (info.colab ? '코랩 GPU · ' : '')
         + (info.threeD ? `${track} + SAM 3D Body` : info.circle ? track
           : info.sam ? 'SAM 2 추적 + GPU 누끼' : info.matting ? 'GPU 고급 누끼' : '기본 누끼')

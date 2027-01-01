@@ -8,7 +8,7 @@ import { openSource, seekVideo } from './source.js';
 import { gpuWorker, webgpuAvailable } from './gpu.js';
 import * as sam2 from './sam2.js';
 import * as face from './face.js';
-import { iou as boxIou } from './yolo.js';
+import { makeFollower } from './follow.js';
 
 export { seekVideo as seek };
 
@@ -712,13 +712,14 @@ export async function extract(o) {
   // fails falls back to the CPU tools below.
   // The circle only follows where she is, so it doesn't need the matting model; with the fast
   // tracker (o.tracker 'yolo', the default for it) YOLO boxes stand in for SAM 2 as well.
-  const wantYolo = o.shape === 'circle' && o.tracker !== 'sam';
+  const wantYolo = o.shape === 'circle' && o.tracker !== 'sam' && o.tracker !== 'edge';
+  const samKind = o.shape === 'circle' && o.tracker === 'edge' ? 'edge' : 'sam2';
   if (o.shape === 'circle') o = { ...o, useMatting: false, ...(wantYolo ? { useSam: false } : {}) };
   let gpu = (o.useMatting !== false || o.useSam !== false || o.faceRef || wantYolo) && await webgpuAvailable() ? gpuWorker() : null;
   const configure = () => gpu.call('config', [{ samEp: globalThis.__FANCAM_SAM_EP__, recent: globalThis.__FANCAM_SAM_RECENT__ }]).catch(() => {});
   if (gpu) {
     configure();
-    gpu.onProgress = f => o.onProgress?.({ done: 0, total: 1, elapsed: 0, eta: 0, stage: `SAM 2 추적 모델 받는 중 ${Math.round(f * 100)}%` });
+    gpu.onProgress = f => o.onProgress?.({ done: 0, total: 1, elapsed: 0, eta: 0, stage: `추적 모델 받는 중 ${Math.round(f * 100)}%` });
   }
   const off = what => err => { console.warn(what + ' off:', err); return null; };
   // Loading deadlines. Each model loads in a few seconds once downloaded, but now and then the
@@ -735,7 +736,7 @@ export async function extract(o) {
     const load = LOAD, samLoad = SAM_LOAD;
     const m = o.useMatting === false ? null
       : await gpu.call('mattingCreate', [aw, ah], { timeout: load }).then(workerMatter).catch(off('matting'));
-    const samOk = o.useSam !== false && !gpu.dead && await gpu.call('samLoad', [], { timeout: samLoad }).then(() => true, off('SAM 2'));
+    const samOk = o.useSam !== false && !gpu.dead && await gpu.call('samLoad', [samKind], { timeout: samLoad }).then(() => true, off('SAM 2'));
     const faceOk = !!o.faceRef && !gpu.dead && await gpu.call('faceLoad', [], { timeout: load }).then(() => true, () => false);
     const yoloOk = wantYolo && !gpu.dead && await gpu.call('yoloLoad', [], { timeout: load }).then(() => true, off('YOLO'));
     return [m, samOk, faceOk, yoloOk];
@@ -827,7 +828,9 @@ export async function extract(o) {
       next: input => gpu.call('samNext', [input], { timeout: 30000 }),
     };
     let sam = samModels ? samTracker : null;
-    const samEvery = Math.max(1, Math.round(fps / 15));
+    // (EdgeTAM only steers the circle, which glides anyway: on a group fancam 7.5 looks a second kept to
+    // her just as well as 15, in half the time.)
+    const samEvery = Math.max(1, Math.round(fps / (samKind === 'edge' ? 7.5 : 15)));
     const sCanvas = gpu ? mk(sam2.SIZE, sam2.SIZE) : null;
     const sCtx = sCanvas?.getContext('2d', { willReadFrequently: true });
     const toRegion = gpu ? makeSamRegion(aw, ah) : null;
@@ -935,14 +938,15 @@ export async function extract(o) {
 
     const bounds = [1, 1, 0, 0];
 
-    // Circle mode's fast tracker: YOLO finds everyone each frame; her box is the one her face is
-    // in (checked every quarter second), else the one that best continues her last box (where it
-    // was, moved as it was moving) and looks like her (colours: YOLO also finds the cameraman in
-    // black when she's behind him). Her box goes into `alpha`, and the circle centres on it as it
-    // would on a cut-out. A clear stranger's face in her box doesn't blank the circle: it goes back
-    // to where her face last was and waits there for her face.
-    let yoloBox = o.target?.bbox ? [...o.target.bbox] : null, yoloVel = [0, 0], yoloLost = 0;
-    let herBox = yoloBox, herHist = null, frozen = false;
+    // Circle mode's fast tracker: YOLO finds everyone each frame and js/follow.js keeps track of who
+    // is who, with her face (checked every quarter second) settling it. Her box goes into `alpha`,
+    // and the circle centres on it as it would on a cut-out. When she's hidden or someone else's
+    // face shows up on her, the circle waits where she was rather than following them or going blank.
+    const follower = makeFollower({
+      fps, start: o.target?.bbox || null, tap: o.tap || null,
+      other: fc => herFace && herFace.other(fc) && clearFace(fc, faceMin * 2),
+    });
+    let yoloId = 0;
     // Colours in the middle of a box (her dress and arms, not the background at its edges).
     const histOf = (b, px) => {
       const h = new Float32Array(64);
@@ -958,8 +962,6 @@ export async function extract(o) {
       if (sum) for (let k = 0; k < 64; k++) h[k] /= sum;
       return h;
     };
-    const alike = (a, b) => { let s = 0; for (let k = 0; k < 64; k++) s += Math.sqrt(a[k] * b[k]); return s; };
-    const learnHist = h => { if (!herHist) herHist = h; else for (let k = 0; k < 64; k++) herHist[k] = herHist[k] * 0.7 + h[k] * 0.3; };
     const trackWithYolo = async (f, i, px) => {
       let boxes;
       try {
@@ -972,63 +974,18 @@ export async function extract(o) {
         restartGpu(err);
         return false;
       }
-      const area = b => (b[2] - b[0]) * (b[3] - b[1]);
-      let pick = null;
-      if (!yoloBox && o.tap) {
-        const [tx, ty] = o.tap;
-        pick = boxes.filter(b => tx > b[0] && tx < b[2] && ty > b[1] && ty < b[3]).sort((a, b) => area(a) - area(b))[0] || null;
-      }
+      let faces = null, herNow = null;
       if (faceModels && i % faceEvery === 0) {
         const { found, her } = await lookForFaces(f);
         lastFace = { i, found, her };
         check();
-        // a face belongs to a box when it sits in the box's upper part
-        const inBox = (fc, b) => {
-          const x = (fc.box[0] + fc.box[2]) / 2 / r.w, y = (fc.box[1] + fc.box[3]) / 2 / r.h;
-          return x > b[0] && x < b[2] && y > b[1] && y < b[1] + (b[3] - b[1]) * 0.45;
-        };
-        if (her) {
-          sawHer(her, i);
-          const mine = boxes.filter(b => inBox(her, b)).sort((a, b) => area(a) - area(b))[0];
-          if (mine) {
-            if (yoloBox && boxIou(mine, yoloBox) < 0.3) faceFixes++;
-            pick = mine;
-            herBox = mine;
-            learnHist(histOf(mine, px));
-            frozen = false;
-          }
-        } else if (yoloBox) {
-          const strangers = found.filter(fc => herFace.other(fc) && clearFace(fc, faceMin * 2) && inBox(fc, yoloBox));
-          if (strangers.length && hideFor(strangers, i) && herBox) {
-            // following someone else: back to where her face last was, and wait there
-            yoloBox = [...herBox];
-            yoloVel = [0, 0];
-            frozen = true;
-            faceFixes++;
-          } else if (!strangers.length) doubted = false;
-        }
+        faces = found;
+        herNow = her;
+        for (const fc of found) fc.at = fc.box.map((v, k) => v / (k % 2 ? r.h : r.w));
       }
-      if (!herHist && (pick || yoloBox)) learnHist(histOf(pick || yoloBox, px)); // her colours from the pick
-      if (!pick && yoloBox && !frozen) {
-        const guess = [yoloBox[0] + yoloVel[0], yoloBox[1] + yoloVel[1], yoloBox[2] + yoloVel[0], yoloBox[3] + yoloVel[1]];
-        let bestScore = 0.25;
-        for (const b of boxes) {
-          const sc = boxIou(b, guess);
-          if (sc > bestScore && (!herHist || alike(histOf(b, px), herHist) > 0.6)) { pick = b; bestScore = sc; }
-        }
-      }
-      if (pick) {
-        if (yoloBox) {
-          const dx = (pick[0] + pick[2] - yoloBox[0] - yoloBox[2]) / 2, dy = (pick[1] + pick[3] - yoloBox[1] - yoloBox[3]) / 2;
-          yoloVel = [yoloVel[0] * 0.5 + dx * 0.5, yoloVel[1] * 0.5 + dy * 0.5];
-        }
-        // ease the box itself (it jumps when an arm goes up or a leg is hidden)
-        yoloBox = yoloBox && boxIou(pick, yoloBox) > 0.3 ? pick.map((v, k) => yoloBox[k] + (v - yoloBox[k]) * 0.6) : [...pick];
-        yoloLost = 0;
-      } else {
-        yoloLost++;
-        yoloVel = [yoloVel[0] * 0.8, yoloVel[1] * 0.8];
-      }
+      const { box: yoloBox, id } = follower.step(i, boxes, b => histOf(b, px), faces, herNow);
+      if (herNow && yoloId && id !== yoloId) faceFixes++; // her face said it was someone else
+      yoloId = id;
       alpha.fill(0);
       // Lost or waiting: the circle stays where she was rather than going blank.
       const shown = !!yoloBox;
@@ -1166,7 +1123,7 @@ export async function extract(o) {
               f.draw(sCtx, r, sam2.SIZE, sam2.SIZE);
               const input = sam2.toInput(sCtx.getImageData(0, 0, sam2.SIZE, sam2.SIZE).data);
               if (i === 0) {
-                o.onProgress?.({ done: 0, total, elapsed: 0, eta: 0, stage: 'GPU 확인 중 (처음 한 번, 30초쯤)' });
+                o.onProgress?.({ done: 0, total, elapsed: 0, eta: 0, stage: samKind === 'edge' ? 'GPU 확인 중' : 'GPU 확인 중 (처음 한 번, 30초쯤)' });
                 if (!(await gpu.call('samTrusted', [input, ...samPrompt(o)], { timeout: 180000 }))) throw new Error('GPU result differs from CPU');
               }
               mark('sam-input');
@@ -1230,6 +1187,8 @@ export async function extract(o) {
           mark('matting');
           if (faceHidden || !samRegion) {
             alpha.fill(0); // not her (or SAM says she isn't in view)
+          } else if (circle) {
+            alpha.set(samRegion.core); // the circle only needs to know where she is, not her edges
           } else if (pha) {
             const inner = samRegion.inner;
             if (globalThis.__FANCAM_ALPHA_OLD__) {
@@ -1393,7 +1352,7 @@ export async function extract(o) {
         const elapsed = (performance.now() - t0) / 1000;
         o.onProgress?.({
           done: i + 1, total, elapsed, eta: elapsed / (i + 1) * (total - i - 1),
-          preview: out, layout, found, matting: !!matter, sam: !!sam, yolo: yoloTrack, circle: o.shape === 'circle', face: !!faceModels, fixes: faceFixes, decoder: source.kind,
+          preview: out, layout, found, matting: !!matter, sam: !!sam, edge: !!sam && samKind === 'edge', yolo: yoloTrack, circle: o.shape === 'circle', face: !!faceModels, fixes: faceFixes, decoder: source.kind,
         });
       }
     } catch (err) {
