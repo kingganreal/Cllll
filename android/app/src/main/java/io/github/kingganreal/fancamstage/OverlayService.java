@@ -159,7 +159,16 @@ public class OverlayService extends Service {
 
     /** Draws everything the other way (see ClipView), from now on. */
     void switchView() {
-        prefs.edit().putBoolean("surfaceView", !prefs.getBoolean("surfaceView", false)).apply();
+        use((prefs.getInt("way", 0) + 1) % 3);
+    }
+
+    private int way(Clip c) {
+        int w = prefs.getInt("way", 0);
+        return w == ClipView.DIRECT && !ClipView.canDirect(c) ? ClipView.TEXTURE : w;
+    }
+
+    private void use(int way) {
+        prefs.edit().putInt("way", way).apply();
         java.util.List<String> ids = new ArrayList<>(floating.keySet());
         for (String id : ids) { floating.remove(id).detach(); }
         closePanel();
@@ -233,7 +242,9 @@ public class OverlayService extends Service {
 
         Floating(Clip clip) {
             this.clip = clip;
-            view = new ClipView(OverlayService.this, clip, prefs.getBoolean("surfaceView", false), () -> {
+            view = new ClipView(OverlayService.this, clip, way(clip), drawing -> {
+                // This phone's graphics refuse that way of drawing: the one without OpenGL, from now on.
+                if (drawing && way(clip) != ClipView.DIRECT && ClipView.canDirect(clip)) { use(ClipView.DIRECT); return; }
                 Toast.makeText(OverlayService.this, clip.name + ": 이 폰에서 재생하지 못했어요.", Toast.LENGTH_LONG).show();
                 hide(clip.id);
             });

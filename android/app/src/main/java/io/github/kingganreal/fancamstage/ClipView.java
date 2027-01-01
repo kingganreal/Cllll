@@ -12,6 +12,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -28,28 +29,43 @@ import java.nio.FloatBuffer;
 
 /**
  * Plays a clip with its background see-through: js/player.js on MediaPlayer and OpenGL ES.
- * It draws into a TextureView, or into a SurfaceView on phones where that one stays invisible.
+ *
+ * Three ways to draw: OpenGL into a TextureView, OpenGL into a SurfaceView, or no OpenGL of our own
+ * (the system draws the video and a RuntimeShader cuts her out), for graphics chips that refuse ours.
  */
 final class ClipView extends FrameLayout implements TextureView.SurfaceTextureListener, SurfaceHolder.Callback {
-    interface OnFail { void failed(); }
+    /** drawing = the video may be fine, but this way of drawing it isn't. */
+    interface OnFail { void failed(boolean drawing); }
+
+    static final int TEXTURE = 0, SURFACE = 1, DIRECT = 2;
 
     private static final String VERT =
         "attribute vec2 p; varying vec2 v;\n"
         + "void main() { v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
 
-    private static final String FRAG =
+    // The decoder's picture is first copied to an ordinary texture, by the plainest shader there is:
+    // the Galaxy S24+ (Xclipse 940) draws nothing, with error 1282, when FRAG reads it directly.
+    private static final String COPY =
         "#extension GL_OES_EGL_image_external : require\n"
-        + "precision highp float;\n"
-        + "varying vec2 v;\n"
+        + "precision mediump float;\n"
+        + "varying highp vec2 v;\n"
         + "uniform samplerExternalOES tex;\n"
-        + "uniform mat4 m;\n"       // from the decoder: crops its padding
+        + "void main() { gl_FragColor = vec4(texture2D(tex, v).rgb, 1.0); }";
+    private static final String COPY_VERT =
+        "attribute vec2 p; varying highp vec2 v; uniform mat4 m;\n" // m, from the decoder, crops its padding
+        + "void main() { v = (m * vec4(p * 0.5 + 0.5, 0.0, 1.0)).xy; gl_Position = vec4(p, 0.0, 1.0); }";
+
+    private static final String FRAG =
+        "precision highp float;\n"
+        + "varying vec2 v;\n"
+        + "uniform sampler2D tex;\n"
         + "uniform vec4 crop;\n"   // x, y, w, h inside the picture (0..1)
         + "uniform float shape;\n" // 0 = side-by-side, 1 = top/bottom, 2 = circle
         + "uniform float cfrac;\n"  // circle: the picture's share of the frame height
         + "uniform float flip;\n"
         + "uniform vec2 texel;\n"   // half a texel, keeps samples away from the seam
         + "uniform vec2 px;\n"      // one drawn pixel
-        + "vec3 at(vec2 p) { return texture2D(tex, (m * vec4(p.x, 1.0 - p.y, 0.0, 1.0)).xy).rgb; }\n"
+        + "vec3 at(vec2 p) { return texture2D(tex, vec2(p.x, 1.0 - p.y)).rgb; }\n"
         + "vec4 pick(vec2 uv) {\n"
         + "  if (shape > 1.5) {\n"
         + "    float al = 1.0 - smoothstep(0.5 - 2.0 * px.x, 0.5 - 0.5 * px.x, length(uv - 0.5));\n"
@@ -72,8 +88,22 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         + "  gl_FragColor = c;\n"
         + "}";
 
+    // FRAG for DIRECT. content is the whole frame, laid out so that the shown part fills the window.
+    private static final String DIRECT_SHADER =
+        "uniform shader content; uniform float shape; uniform float2 size; uniform float2 pic;"
+        + "half4 main(float2 p) {"
+        + "  half4 c = content.eval(p);"
+        + "  float a;"
+        + "  if (shape > 1.5) {"
+        + "    a = 1.0 - smoothstep(0.5 * pic.x - 2.0, 0.5 * pic.x - 0.5, length(p - 0.5 * pic));"
+        + "    a *= step(0.5, content.eval(float2(0.5 * size.x, 0.5 * (pic.y + size.y))).r);"
+        + "  } else a = smoothstep(0.04, 0.96, content.eval(p + (shape < 0.5 ? float2(pic.x, 0.0) : float2(0.0, pic.y))).r);"
+        + "  return half4(c.rgb * a, a);"
+        + "}";
+
     private final Clip clip;
     private final OnFail onFail;
+    private final int way;
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private boolean prepared, paused, muted = true;
@@ -85,13 +115,14 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
 
     // For report(): how far the picture got.
     private volatile int surfaces, frames, draws, glError, mostAlpha = -1, centre;
-    private volatile String renderer = "-", info = "";
+    private volatile String renderer = "-", info = "", where = "";
 
-    ClipView(Context c, Clip clip, boolean surfaceView, OnFail onFail) {
+    ClipView(Context c, Clip clip, int way, OnFail onFail) {
         super(c);
         this.clip = clip;
         this.onFail = onFail;
-        if (surfaceView) {
+        this.way = way;
+        if (way == SURFACE) {
             SurfaceView s = new SurfaceView(c);
             s.setZOrderOnTop(true);
             s.getHolder().setFormat(PixelFormat.TRANSLUCENT);
@@ -103,8 +134,46 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             t.setSurfaceTextureListener(this);
             screen = t;
         }
-        addView(screen, new LayoutParams(-1, -1));
+        if (way == DIRECT) {
+            stage = new Stage(c);
+            stage.addView(screen);
+            addView(stage, new LayoutParams(-1, -1));
+        } else addView(screen, new LayoutParams(-1, -1));
     }
+
+    static boolean canDirect(Clip c) { return Build.VERSION.SDK_INT >= 33 || c.layout.equals("circle"); }
+
+    private Stage stage;
+
+    /** Lays the whole frame out behind the window so that only the shown part of the picture is in it. */
+    private final class Stage extends FrameLayout {
+        Stage(Context c) {
+            super(c);
+            if (Build.VERSION.SDK_INT < 33) { // circles only
+                setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+                });
+                setClipToOutline(true);
+            }
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            float pw = (r - l) / clip.cw, ph = (b - t) / clip.ch; // the picture
+            float fw = pw * clip.frameWidth() / clip.width, fh = ph * clip.frameHeight() / clip.height; // with its mask
+            int w = Math.max(1, Math.round(fw)), h = Math.max(1, Math.round(fh));
+            screen.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            int x = -Math.round(clip.cx * pw), y = -Math.round(clip.cy * ph);
+            screen.layout(x, y, x + w, y + h);
+            if (Build.VERSION.SDK_INT < 33) return;
+            android.graphics.RuntimeShader s = new android.graphics.RuntimeShader(DIRECT_SHADER);
+            s.setFloatUniform("shape", shape());
+            s.setFloatUniform("size", w, h);
+            s.setFloatUniform("pic", pw, ph);
+            screen.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(s, "content"));
+        }
+    }
+
+    private float shape() { return clip.layout.equals("circle") ? 2 : clip.layout.equals("tb") ? 1 : 0; }
 
     /** What is going on inside, for when she's up but can't be seen. */
     String report() {
@@ -113,14 +182,14 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             p = (prepared ? "준비됨" : "준비 중") + (prepared && player.isPlaying() ? " 재생" : " 멈춤")
                 + (prepared ? " " + player.getCurrentPosition() + "ms " + player.getVideoWidth() + "x" + player.getVideoHeight() : "");
         } catch (IllegalStateException e) { p = "오류"; }
-        return (screen instanceof SurfaceView ? "S" : "T") + " 화면 " + screen.getWidth() + "x" + screen.getHeight()
+        return "TSD".charAt(way) + " 화면 " + screen.getWidth() + "x" + screen.getHeight()
             + (isShown() ? "" : " 숨김") + (isHardwareAccelerated() ? "" : " 가속없음") + " 표면" + surfaces
-            + "\n그림 " + renderer + " 오류" + glError
+            + "\n그림 " + renderer + " 오류" + glError + where
             + "\n영상 " + clip.layout + " " + clip.width + "x" + clip.height + " " + p + info
             + "\n받은 장면 " + frames + " 그린 장면 " + draws + " 진하기 " + mostAlpha + " 가운데 " + Integer.toHexString(centre);
     }
 
-    void setFlip(boolean f) { flip = f; if (gl != null) gl.redraw(); }
+    void setFlip(boolean f) { flip = f; if (stage != null) stage.setScaleX(f ? -1 : 1); if (gl != null) gl.redraw(); }
 
     void setMuted(boolean m) {
         muted = m;
@@ -158,13 +227,13 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             p.setOnInfoListener((x, what, extra) -> { if (info.length() < 60) info += " i" + what; return false; });
             p.setOnErrorListener((x, what, extra) -> {
                 Log.e("FancamStage", "MediaPlayer error " + what + " " + extra);
-                if (x == player) onFail.failed();
+                if (x == player) onFail.failed(false);
                 return true;
             });
             p.prepareAsync();
         } catch (java.io.IOException | IllegalStateException e) {
             Log.e("FancamStage", "open", e);
-            main.post(onFail::failed);
+            main.post(() -> onFail.failed(false));
         }
     }
 
@@ -185,11 +254,15 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
     @Override public void surfaceCreated(SurfaceHolder h) { release(); surfaces++; gl = new Gl(h.getSurface(), getWidth(), getHeight()); }
     @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) { if (gl != null) gl.size(w, hh); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { release(); }
-    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { release(); surfaces++; gl = new Gl(st, w, h); }
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+        release();
+        surfaces++;
+        if (way == DIRECT) startPlayer(new Surface(st)); else gl = new Gl(st, w, h);
+    }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { if (gl != null) gl.size(w, h); }
-    @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+    @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { if (way == DIRECT) frames++; }
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
-        if (gl == null) return true;
+        if (gl == null) { release(); return true; }
         release(); // the GL thread lets go of st when it is done with it
         return false;
     }
@@ -205,7 +278,8 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         private SurfaceTexture video;
         private boolean hasFrame, dead;
         private volatile int width, height; // told by the view: what EGL says can be out of date
-        private int uM, uFlip, uPx;
+        private int copy, main2, frame, picture, external, uM, uFlip, uPx;
+        private boolean told;
         private final float[] matrix = new float[16];
         private final Runnable draw = this::draw;
 
@@ -219,8 +293,8 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
                 try {
                     init();
                 } catch (RuntimeException e) {
-                    Log.e("FancamStage", "gl", e);
-                    main.post(onFail::failed);
+                    Log.w("FancamStage", "gl", e);
+                    refused();
                 }
             });
         }
@@ -259,55 +333,100 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) throw new IllegalStateException("eglMakeCurrent " + EGL14.eglGetError());
             renderer = GLES20.glGetString(GLES20.GL_RENDERER);
 
-            int prog = GLES20.glCreateProgram();
-            GLES20.glAttachShader(prog, shader(GLES20.GL_VERTEX_SHADER, VERT));
-            GLES20.glAttachShader(prog, shader(GLES20.GL_FRAGMENT_SHADER, FRAG));
-            GLES20.glLinkProgram(prog);
-            int[] ok = new int[1];
-            GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
-            if (ok[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(prog));
+            copy = program(COPY_VERT, COPY);
+            uM = GLES20.glGetUniformLocation(copy, "m");
+            int prog = main2 = program(VERT, FRAG);
             GLES20.glUseProgram(prog);
 
             FloatBuffer quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
             quad.put(new float[] { -1, -1, 1, -1, -1, 1, 1, 1 }).position(0);
-            int loc = GLES20.glGetAttribLocation(prog, "p");
             int[] buf = new int[1];
             GLES20.glGenBuffers(1, buf, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buf[0]);
             GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 32, quad, GLES20.GL_STATIC_DRAW);
-            GLES20.glEnableVertexAttribArray(loc);
-            GLES20.glVertexAttribPointer(loc, 2, GLES20.GL_FLOAT, false, 0, 0);
+            GLES20.glEnableVertexAttribArray(0);
+            GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, 0);
 
             float W = clip.frameWidth(), H = clip.frameHeight();
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "shape"),
-                clip.layout.equals("circle") ? 2 : clip.layout.equals("tb") ? 1 : 0);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "shape"), shape());
             GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "cfrac"), clip.height / H);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "texel"), 0.5f / W, 0.5f / H);
             GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "crop"), clip.cx, clip.cy, clip.cw, clip.ch);
-            uM = GLES20.glGetUniformLocation(prog, "m");
             uFlip = GLES20.glGetUniformLocation(prog, "flip");
             uPx = GLES20.glGetUniformLocation(prog, "px");
             GLES20.glClearColor(0, 0, 0, 0);
 
-            int[] tex = new int[1];
-            GLES20.glGenTextures(1, tex, 0);
-            int oes = GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
-            GLES20.glBindTexture(oes, tex[0]);
-            GLES20.glTexParameteri(oes, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(oes, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(oes, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-            GLES20.glTexParameteri(oes, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-            video = new SurfaceTexture(tex[0]);
+            int[] tex = new int[2];
+            GLES20.glGenTextures(2, tex, 0);
+            picture = tex[1];
+            external = tex[0];
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, picture);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, (int) W, (int) H, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+            filter(GLES20.GL_TEXTURE_2D);
+            GLES20.glGenFramebuffers(1, buf, 0);
+            frame = buf[0];
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frame);
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, picture, 0);
+            int whole = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
+            if (whole != GLES20.GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("framebuffer " + whole);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, external);
+            filter(GLES11Ext.GL_TEXTURE_EXTERNAL_OES);
+            error("준비");
+            video = new SurfaceTexture(external);
             video.setOnFrameAvailableListener(s -> {
                 if (dead) return;
                 video.updateTexImage();
                 video.getTransformMatrix(matrix);
                 hasFrame = true;
                 frames++;
+                boolean watch = draws < 3;
+                if (watch) error("받기");
+                copyFrame();
+                if (watch) error("복사");
                 draw();
             }, handler);
             Surface out = new Surface(video);
             main.post(() -> { if (gl == this) startPlayer(out); else out.release(); });
+        }
+
+        private void filter(int target) {
+            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        }
+
+        /** Remembers the first thing OpenGL refused, and where. */
+        private void error(String at) {
+            int e = GLES20.glGetError();
+            if (e != 0 && glError == 0) { glError = e; where = "(" + at + ")"; Log.w("FancamStage", "gl error " + e + " " + at); }
+        }
+
+        private void refused() {
+            if (told) return;
+            told = true;
+            main.post(() -> { if (gl == this) onFail.failed(true); });
+        }
+
+        private int program(String vert, String frag) {
+            int prog = GLES20.glCreateProgram();
+            GLES20.glAttachShader(prog, shader(GLES20.GL_VERTEX_SHADER, vert));
+            GLES20.glAttachShader(prog, shader(GLES20.GL_FRAGMENT_SHADER, frag));
+            GLES20.glBindAttribLocation(prog, 0, "p");
+            GLES20.glLinkProgram(prog);
+            int[] ok = new int[1];
+            GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
+            if (ok[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(prog));
+            return prog;
+        }
+
+        private void copyFrame() {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frame);
+            GLES20.glViewport(0, 0, (int) clip.frameWidth(), (int) clip.frameHeight());
+            GLES20.glUseProgram(copy);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, external);
+            GLES20.glUniformMatrix4fv(uM, 1, false, matrix, 0);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         }
 
         private int shader(int type, String src) {
@@ -323,15 +442,19 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
         private void draw() {
             if (dead || !hasFrame) return;
             int w = Math.max(1, width), h = Math.max(1, height);
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
             GLES20.glViewport(0, 0, w, h);
-            GLES20.glUniformMatrix4fv(uM, 1, false, matrix, 0);
+            GLES20.glUseProgram(main2);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, picture);
             GLES20.glUniform1f(uFlip, flip ? 1 : 0);
             GLES20.glUniform2f(uPx, 1f / w, 1f / h);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            if (draws < 3) error("그리기");
             if (draws == 2 || draws % 120 == 60) look(w, h);
-            if (!EGL14.eglSwapBuffers(display, surface)) glError = EGL14.eglGetError();
+            if (!EGL14.eglSwapBuffers(display, surface) && glError == 0) { glError = EGL14.eglGetError(); where = "(내보내기)"; }
             draws++;
+            if (draws == 3 && glError != 0) refused();
         }
 
         /** Reads a few drawn pixels back: is there anything to see? */
@@ -346,8 +469,7 @@ final class ClipView extends FrameLayout implements TextureView.SurfaceTextureLi
                 if (i == 4 && j == 4) centre = v;
             }
             mostAlpha = most;
-            int e = GLES20.glGetError();
-            if (e != 0) glError = e;
+            error("읽기");
         }
     }
 }

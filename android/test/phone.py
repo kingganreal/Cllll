@@ -90,6 +90,29 @@ def clip_file(name, kind):
                     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', f'{OUT}/{name}'], check=True)
 
 
+def make(name, kind, w, h, fps, sound, extra=()):
+    """A red picture with a white bar moving across it; the shown part is the whole circle or a disc."""
+    col = f"color=red:s={w}x{h}:r={fps}:d=3,drawbox=x='mod(t*{w}/2,{w})':w=iw/8:h=ih:color=white:t=fill"
+    if kind == 'circle': other = f"color=white:s={w}x16:r={fps}:d=3"
+    else: other = f"color=black:s={w}x{h}:r={fps}:d=3,format=gray,geq=lum='if(lt(hypot(X-W/2,Y-H/2),H*0.45),255,0)'"
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', col, '-f', 'lavfi', '-i', other, '-f', 'lavfi', '-i', 'sine=440:d=3',
+                    '-filter_complex', f'[0]format=yuv420p[a];[1]format=yuv420p[b];[a][b]vstack[v]', '-map', '[v]', '-map', '2:a',
+                    '-c:v', 'libx264', '-preset', 'ultrafast', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-c:a', sound, '-ar', '48000', *extra,
+                    '-shortest', f'{OUT}/{name}'], check=True)
+
+
+def red(im, x, y, w, h):
+    """How much of the middle is the clip (red or its white bar), from a grid of points."""
+    n = hit = 0
+    for i in range(3, 8):
+        for j in range(3, 8):
+            p = (x + w * i // 10, y + h * j // 10)
+            if 0 <= p[0] < im.width and 0 <= p[1] < im.height:
+                n += 1
+                hit += near(im.getpixel(p), (254, 0, 0), 70) or near(im.getpixel(p), (254, 254, 254), 40)
+    return hit / max(1, n)
+
+
 def give(name):
     """Hand the file to the app the way a file manager does."""
     adb('push', f'{OUT}/{name}', f'/sdcard/Movies/{name}')

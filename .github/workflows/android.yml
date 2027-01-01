@@ -54,6 +54,8 @@ jobs:
           - { what: drive, artifact: apk-debug }
           - { what: real, artifact: apk, api: 35 }
           - { what: real, artifact: apk, api: 36 }
+          - { what: angle, artifact: apk, api: 36 }
+          - { what: angle, artifact: apk, api: '37.0' }
           - { what: real, artifact: apk, api: '37.0' }
     steps:
       - uses: actions/checkout@v4
