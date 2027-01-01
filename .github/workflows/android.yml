@@ -27,7 +27,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/key.jks"
-          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/key.jks" gradle --no-daemon assembleRelease
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/key.jks" gradle --no-daemon assembleRelease assembleDebug
           rm "$RUNNER_TEMP/key.jks"
       - name: Read version
         id: v
@@ -35,8 +35,11 @@ jobs:
           v=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
           echo "version=$v" >> "$GITHUB_OUTPUT"
           cp android/app/build/outputs/apk/release/app-release.apk "FancamStage-$v.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk app-debug.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: 'FancamStage-*.apk' }
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-debug, path: app-debug.apk }
 
   test:
     needs: build
@@ -45,10 +48,14 @@ jobs:
       fail-fast: false
       matrix:
         api: [31, 35]
+        what: [emulator, drive]
+        include:
+          - { what: emulator, artifact: apk }
+          - { what: drive, artifact: apk-debug }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk }
+        with: { name: '${{ matrix.artifact }}' }
       - name: Tools
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -62,10 +69,10 @@ jobs:
           target: google_apis
           profile: pixel_5
           disable-animations: true
-          script: python3 android/test/emulator_test.py FancamStage-*.apk shots
+          script: python3 android/test/${{ matrix.what }}_test.py *.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'shots-${{ matrix.api }}', path: shots }
+        with: { name: 'shots-${{ matrix.what }}-${{ matrix.api }}', path: shots }
 
   # Only a build that worked on the emulators goes out.
   publish:
@@ -89,4 +96,5 @@ jobs:
             갤럭시 등 안드로이드 9 이상에서 **FancamStage-${{ needs.build.outputs.version }}.apk**를 받아서 여세요.
 
             - 웹앱에서 "저장"한 클립 파일을 넣으면 다른 앱 위에 배경 없이 떠요.
+            - 구글 드라이브를 연결하면 웹앱에서 만든 클립이 저절로 나타나요.
             - 끌어서 옮기기, 두 손가락으로 크기, 톡 누르면 소리·반전·속도·진하기·터치 통과.

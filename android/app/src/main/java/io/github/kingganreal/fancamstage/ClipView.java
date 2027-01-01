@@ -35,6 +35,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         + "varying vec2 v;\n"
         + "uniform samplerExternalOES tex;\n"
         + "uniform mat4 m;\n"       // from the decoder: crops its padding
+        + "uniform vec4 crop;\n"   // x, y, w, h inside the picture (0..1)
         + "uniform float layout;\n" // 0 = side-by-side, 1 = top/bottom, 2 = circle
         + "uniform float cfrac;\n"  // circle: the picture's share of the frame height
         + "uniform float flip;\n"
@@ -55,8 +56,9 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
         + "void main() {\n"
         + "  vec2 uv = v;\n"
         + "  if (flip > 0.5) uv.x = 1.0 - uv.x;\n"
+        + "  uv = crop.xy + uv * crop.zw;\n"
         // Four samples a pixel: a 4K clip drawn small would shimmer with one.
-        + "  vec2 q = px * 0.25;\n"
+        + "  vec2 q = px * crop.zw * 0.25;\n"
         + "  vec4 c = (pick(uv + q) + pick(uv - q) + pick(uv + vec2(q.x, -q.y)) + pick(uv + vec2(-q.x, q.y))) * 0.25;\n"
         + "  if (layout > 1.5) c *= step(0.5, at(vec2(0.5, (1.0 + cfrac) * 0.5)).r);\n"
         + "  gl_FragColor = c;\n"
@@ -231,6 +233,7 @@ final class ClipView extends TextureView implements TextureView.SurfaceTextureLi
                 clip.layout.equals("circle") ? 2 : clip.layout.equals("tb") ? 1 : 0);
             GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "cfrac"), clip.height / H);
             GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "texel"), 0.5f / W, 0.5f / H);
+            GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "crop"), clip.cx, clip.cy, clip.cw, clip.ch);
             uM = GLES20.glGetUniformLocation(prog, "m");
             uFlip = GLES20.glGetUniformLocation(prog, "flip");
             uPx = GLES20.glGetUniformLocation(prog, "px");
